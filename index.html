@@ -36,8 +36,8 @@
 </head>
 <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200">
 
-  <!-- Hidden File Input for JSON Group Backup Import -->
-  <input type="file" id="importFileInput" accept=".json,application/json" class="hidden" onchange="handleImportFile(event)" />
+  <!-- Hidden File Input for JSON backups and settlement CSV imports -->
+  <input type="file" id="importFileInput" accept=".json,.csv,application/json,text/csv" class="hidden" onchange="handleImportFile(event)" />
 
   <!-- Top Navbar -->
   <header class="sticky top-0 z-30 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
@@ -181,7 +181,7 @@
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
               </svg>
-              <span data-i18n="importBackupBtn">Import Backup (.json)</span>
+              <span data-i18n="importBackupBtn">Import JSON Backup / Settlement CSV</span>
             </button>
           </div>
           <p data-i18n="joinExistingDesc" class="text-sm text-slate-500 dark:text-slate-400 mb-4">
@@ -250,6 +250,22 @@
           <span data-i18n="exportBackupBtn">Export Backup</span>
         </button>
 
+        <button onclick="exportCurrentExpensesCsv()"
+          class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 transition">
+          <span data-i18n="exportExpensesCsvBtn">Expenses CSV</span>
+        </button>
+
+        <button onclick="exportSettlementCsv()"
+          class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 transition">
+          <span data-i18n="exportSettlementCsvBtn">Settlement CSV</span>
+        </button>
+
+        <button onclick="openGroupStats()"
+          class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/70 text-xs font-semibold text-indigo-700 dark:text-indigo-200 transition">
+          <span aria-hidden="true">📊</span>
+          <span data-i18n="groupStatsBtn">Statistics</span>
+        </button>
+
         <button onclick="triggerImportFile()" id="groupImportBtn"
           class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 transition">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -276,7 +292,7 @@
     </div>
 
     <!-- Summary Metrics Row -->
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
       <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
         <span data-i18n="totalGroupSpendLabel" class="text-xs font-semibold uppercase tracking-wider text-slate-400">Total Group Spend</span>
         <div id="metricTotalSpend" class="text-2xl font-extrabold mt-1 text-slate-900 dark:text-white">0.00 Kč</div>
@@ -289,11 +305,6 @@
         <span id="metricMemberCount" class="text-xs text-slate-500 mt-1 block">Across 0 members</span>
       </div>
 
-      <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
-        <span data-i18n="settlementStatusLabel" class="text-xs font-semibold uppercase tracking-wider text-slate-400">Settlement Status</span>
-        <div id="metricSettlementCount" class="text-2xl font-extrabold mt-1 text-emerald-600 dark:text-emerald-400">All Settled</div>
-        <span data-i18n="minTransfersSub" class="text-xs text-slate-500 mt-1 block">Minimum transfers needed</span>
-      </div>
     </div>
 
     <!-- Main Two-Column Content -->
@@ -350,6 +361,21 @@
       </div>
     </div>
   </main>
+
+  <!-- MODAL: GROUP STATISTICS -->
+  <div id="groupStatsModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-200 dark:border-slate-800 my-8">
+      <div class="flex items-center justify-between mb-5">
+        <h3 data-i18n="groupStatsTitle" class="text-lg font-bold">Group Statistics</h3>
+        <button onclick="closeGroupStats()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white">✕</button>
+      </div>
+      <div id="groupStatsContent" class="space-y-5"></div>
+      <div class="flex justify-end mt-6">
+        <button type="button" onclick="closeGroupStats()" data-i18n="closeBtn"
+          class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Close</button>
+      </div>
+    </div>
+  </div>
 
   <!-- MODAL: GROUP MANAGEMENT (MANAGERS / ADMINS) -->
   <div id="groupManageModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
@@ -674,6 +700,7 @@
       getFirestore,
       doc,
       getDoc,
+      getDocFromServer,
       getDocs,
       setDoc,
       deleteDoc,
@@ -735,13 +762,26 @@
         createGroupBtn: "Create Group & Get Link",
         creatingBtn: "Creating...",
         joinExistingTitle: "Join Existing Group",
-        importBackupBtn: "Import Backup (.json)",
-        joinExistingDesc: "Enter the 6-character room code shared by your friend, or restore a saved group backup file.",
+        importBackupBtn: "Import JSON Backup / Settlement CSV",
+        joinExistingDesc: "Enter the 6-character room code shared by your friend, restore a JSON backup, or create a group from a settlement CSV.",
         roomCodePlaceholder: "e.g. X7K9P2",
         joinBtn: "Join",
         recentGroupsTitle: "Your Recent Groups",
         membersLabel: "members",
         exportBackupBtn: "Export Backup",
+        exportExpensesCsvBtn: "Expenses CSV",
+        exportSettlementCsvBtn: "Settlement CSV",
+        groupStatsBtn: "Statistics",
+        groupStatsTitle: "Group Statistics",
+        closeBtn: "Close",
+        statsTotalSpend: "Total expenses",
+        statsExpenseCount: "Expenses recorded",
+        statsDateRange: "Date range",
+        statsCategories: "Spending by category",
+        statsMemberPayments: "Paid by member",
+        statsMemberBalances: "Current balances",
+        statsNoData: "No expense data yet.",
+        statsNoDateRange: "No expenses",
         importBtnShort: "Import",
         manageGroupBtn: "Manage Group",
         roleManagerBadge: "Group Manager",
@@ -772,10 +812,6 @@
         expensesLoggedCount: "{n} expenses logged",
         avgPerPersonLabel: "Average Per Person",
         acrossMembersCount: "Across {n} members",
-        settlementStatusLabel: "Settlement Status",
-        allSettled: "All Settled",
-        transfersCount: "{n} transfer(s)",
-        minTransfersSub: "Minimum transfers needed",
         whoOwesWhomTitle: "Who Owes Whom",
         simplifiedBadge: "Simplified",
         noDebtsMessage: "Everyone is square! No debts to settle.",
@@ -932,6 +968,10 @@
         toastCloudReadFailed: "Could not reach the cloud database. Showing the offline copy if there is one.",
         confirmDeleteEntry: "Delete this entry?",
         toastBackupExported: "Backup exported ({file})",
+        toastCsvExported: "CSV exported ({file})",
+        toastSettlementCsvImported: "Settlement CSV imported as a new group: {name}",
+        toastInvalidSettlementCsv: "Invalid settlement CSV. Please use a SplitMate settlement CSV export.",
+        toastExpenseVerifyFailed: "The save was sent, but verification could not confirm it. Refresh the group before trying again.",
         toastBackupImported: "Imported group “{name}”!",
         toastInvalidBackup: "Invalid backup file. Please select a valid SplitMate .json file.",
         confirmOverwriteImport: "Group “{name}” ({code}) already exists. Overwrite it with the imported backup?"
@@ -955,13 +995,26 @@
         createGroupBtn: "Vytvořit skupinu a získat odkaz",
         creatingBtn: "Vytváření...",
         joinExistingTitle: "Připojit se ke skupině",
-        importBackupBtn: "Importovat zálohu (.json)",
-        joinExistingDesc: "Zadejte 6místný kód místnosti od kamaráda nebo obnovte skupinu ze záložního souboru.",
+        importBackupBtn: "Importovat JSON zálohu / CSV vyrovnání",
+        joinExistingDesc: "Zadejte 6místný kód skupiny, obnovte JSON zálohu nebo založte skupinu ze CSV vyrovnání.",
         roomCodePlaceholder: "např. X7K9P2",
         joinBtn: "Vstoupit",
         recentGroupsTitle: "Vaše nedávné skupiny",
         membersLabel: "členů",
         exportBackupBtn: "Exportovat zálohu",
+        exportExpensesCsvBtn: "Výdaje CSV",
+        exportSettlementCsvBtn: "Vyrovnání CSV",
+        groupStatsBtn: "Statistiky",
+        groupStatsTitle: "Statistiky skupiny",
+        closeBtn: "Zavřít",
+        statsTotalSpend: "Celkové výdaje",
+        statsExpenseCount: "Počet výdajů",
+        statsDateRange: "Období",
+        statsCategories: "Výdaje podle kategorie",
+        statsMemberPayments: "Kolik kdo zaplatil",
+        statsMemberBalances: "Aktuální bilance",
+        statsNoData: "Zatím nejsou zaznamenané žádné výdaje.",
+        statsNoDateRange: "Bez výdajů",
         importBtnShort: "Import",
         manageGroupBtn: "Správa skupiny",
         roleManagerBadge: "Správce skupiny",
@@ -992,10 +1045,6 @@
         expensesLoggedCount: "Zapsáno výdajů: {n}",
         avgPerPersonLabel: "Průměr na osobu",
         acrossMembersCount: "Mezi {n} členy",
-        settlementStatusLabel: "Stav vyrovnání",
-        allSettled: "Vše vyrovnáno",
-        transfersCount: "Převodů: {n}",
-        minTransfersSub: "Minimální počet plateb",
         whoOwesWhomTitle: "Kdo komu dluží",
         simplifiedBadge: "Zjednodušeno",
         noDebtsMessage: "Všichni jsou vyrovnaní! Žádné dluhy k úhradě.",
@@ -1152,6 +1201,10 @@
         toastCloudReadFailed: "Cloudová databáze není dostupná. Zobrazuji offline kopii, pokud existuje.",
         confirmDeleteEntry: "Opravdu smazat tuto položku?",
         toastBackupExported: "Záloha exportována ({file})",
+        toastCsvExported: "CSV exportováno ({file})",
+        toastSettlementCsvImported: "CSV vyrovnání bylo importováno jako nová skupina: {name}",
+        toastInvalidSettlementCsv: "Neplatné CSV vyrovnání. Použijte export CSV vyrovnání ze SplitMate.",
+        toastExpenseVerifyFailed: "Uložení bylo odesláno, ale nepodařilo se ho ověřit. Před opakováním obnovte skupinu.",
         toastBackupImported: "Skupina „{name}“ byla importována!",
         toastInvalidBackup: "Neplatný záložní soubor. Vyberte prosím platný .json soubor ze SplitMate.",
         confirmOverwriteImport: "Skupina „{name}“ ({code}) již existuje. Přepsat ji importovanou zálohou?"
@@ -2300,6 +2353,7 @@
 
     async function saveExpense(expense, { action = null, before = null } = {}) {
       if (!currentRoom) return false;
+      const roomCode = currentRoom.code;
       if (!(await ensureMigrated())) return false;
       if (!before) before = (currentRoom.expenses || []).find(e => e.id === expense.id) || null;
       if (!action) action = before ? 'edited' : 'created';
@@ -2311,11 +2365,30 @@
       if (cloudReady && db) {
         try {
           await commitMonthChange(
-            currentRoom.code,
+            roomCode,
             [monthKeyFromDate(expense.date), findMonthKeyOfExpense(expense.id)],
             change,
             buildHistoryEntry(action, before, expense)
           );
+          try {
+            const savedMonth = await getDocFromServer(doc(
+              db,
+              'splitmate_rooms',
+              roomCode,
+              'months',
+              monthKeyFromDate(expense.date)
+            ));
+            const persisted = savedMonth.exists()
+              && (savedMonth.data().expenses || []).some(item => item.id === expense.id);
+            if (!persisted) {
+              showToast(t('toastExpenseVerifyFailed'), "⚠️");
+              return false;
+            }
+          } catch (verifyError) {
+            console.error("Could not verify saved expense:", verifyError);
+            showToast(t('toastExpenseVerifyFailed'), "⚠️");
+            return false;
+          }
           return true;
         } catch (err) {
           reportSaveError(err);
@@ -2540,6 +2613,197 @@
       showToast(t('toastBackupExported', { file: fileName }), "💾");
     };
 
+    function csvCell(value) {
+      return `"${String(value ?? '').replace(/"/g, '""')}"`;
+    }
+
+    function groupExportBaseName() {
+      return (currentRoom.name || 'group')
+        .toLowerCase()
+        .replace(/[^a-z0-9À-ſ]+/gi, '-')
+        .replace(/^-+|-+$/g, '') || 'group';
+    }
+
+    function downloadCsv(fileName, rows) {
+      const csv = '\uFEFF' + rows.map(row => row.map(csvCell).join(',')).join('\r\n');
+      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast(t('toastCsvExported', { file: fileName }), "📄");
+    }
+
+    window.exportCurrentExpensesCsv = function() {
+      if (!currentRoom) return;
+      const rows = [[
+        'group_name', 'group_currency', 'date', 'description', 'amount',
+        'paid_by', 'category', 'split_mode', 'splits', 'original_currency',
+        'original_amount', 'exchange_rate', 'is_settlement'
+      ]];
+      (currentRoom.expenses || []).filter(exp => !exp.deleted).forEach(exp => {
+        rows.push([
+          currentRoom.name,
+          currentRoom.currency,
+          exp.date,
+          exp.title,
+          exp.amount,
+          exp.paidBy,
+          exp.category,
+          exp.splitMode,
+          JSON.stringify(exp.splits || {}),
+          exp.originalCurrency || currentRoom.currency,
+          exp.originalAmount ?? exp.amount,
+          exp.exchangeRate ?? 1,
+          Boolean(exp.isSettlement)
+        ]);
+      });
+      const fileName = `splitmate-${groupExportBaseName()}-expenses-${new Date().toISOString().slice(0, 10)}.csv`;
+      downloadCsv(fileName, rows);
+    };
+
+    window.exportSettlementCsv = function() {
+      if (!currentRoom) return;
+      const { settlements } = computeBalancesAndDebts(currentRoom);
+      const today = new Date().toISOString().slice(0, 10);
+      const rows = [[
+        'type', 'format', 'group_name', 'group_currency', 'group_members',
+        'date', 'description', 'amount', 'paid_by', 'split_member', 'split_amount'
+      ], [
+        'group', 'splitmate-settlement-v1', currentRoom.name, currentRoom.currency,
+        JSON.stringify(currentRoom.members || []), '', '', '', '', '', ''
+      ]];
+
+      settlements.forEach(({ from, to, amount }) => {
+        rows.push([
+          'expense',
+          'splitmate-settlement-v1',
+          '',
+          '',
+          '',
+          today,
+          `Vyrovnání: ${from} → ${to}`,
+          amount.toFixed(2),
+          to,
+          from,
+          amount.toFixed(2)
+        ]);
+      });
+
+      const fileName = `splitmate-${groupExportBaseName()}-settlement-${today}.csv`;
+      downloadCsv(fileName, rows);
+    };
+
+    function parseCsv(text) {
+      const rows = [];
+      let row = [];
+      let field = '';
+      let quoted = false;
+      for (let i = 0; i < text.length; i++) {
+        const char = text[i];
+        if (quoted) {
+          if (char === '"' && text[i + 1] === '"') {
+            field += '"';
+            i++;
+          } else if (char === '"') {
+            quoted = false;
+          } else {
+            field += char;
+          }
+        } else if (char === '"' && field === '') {
+          quoted = true;
+        } else if (char === ',') {
+          row.push(field);
+          field = '';
+        } else if (char === '\n' || char === '\r') {
+          row.push(field);
+          if (row.some(value => value !== '')) rows.push(row);
+          row = [];
+          field = '';
+          if (char === '\r' && text[i + 1] === '\n') i++;
+        } else {
+          field += char;
+        }
+      }
+      if (quoted) throw new Error('Unclosed quoted CSV field');
+      row.push(field);
+      if (row.some(value => value !== '')) rows.push(row);
+      return rows;
+    }
+
+    function parseSettlementCsv(text) {
+      const rows = parseCsv(text.replace(/^\uFEFF/, ''));
+      const header = [
+        'type', 'format', 'group_name', 'group_currency', 'group_members',
+        'date', 'description', 'amount', 'paid_by', 'split_member', 'split_amount'
+      ];
+      if (!rows.length || header.some((column, i) => rows[0][i] !== column) || rows[0].length !== header.length) {
+        throw new Error('Unsupported settlement CSV columns');
+      }
+
+      const metadata = rows.slice(1).find(row => row[0] === 'group');
+      if (!metadata || metadata[1] !== 'splitmate-settlement-v1' || !metadata[2] || !metadata[3]) {
+        throw new Error('Missing settlement group metadata');
+      }
+      const members = JSON.parse(metadata[4]);
+      if (!Array.isArray(members) || members.length < 2
+        || members.some(member => typeof member !== 'string' || !member.trim())
+        || new Set(members.map(member => member.trim().toLowerCase())).size !== members.length) {
+        throw new Error('Invalid settlement group members');
+      }
+      const expenses = rows.slice(1).filter(row => row[0] === 'expense').map((row, index) => {
+        if (row.length !== header.length || row[1] !== 'splitmate-settlement-v1') {
+          throw new Error('Invalid settlement expense row');
+        }
+        const amount = Number(row[7]);
+        const splitAmount = Number(row[10]);
+        const date = row[5];
+        const paidBy = row[8].trim();
+        const splitMember = row[9].trim();
+        if (!Number.isFinite(amount) || amount <= 0 || !Number.isFinite(splitAmount)
+          || Math.round(amount * 100) !== Math.round(splitAmount * 100)
+          || !/^\d{4}-\d{2}-\d{2}$/.test(date)
+          || !row[6] || !members.includes(paidBy) || !members.includes(splitMember)
+          || paidBy === splitMember) {
+          throw new Error('Invalid settlement expense data');
+        }
+        const now = Date.now() + index;
+        return {
+          id: `exp_${now}_${Math.random().toString(36).slice(2, 7)}`,
+          title: row[6],
+          amount: Math.round(amount * 100) / 100,
+          originalAmount: Math.round(amount * 100) / 100,
+          originalCurrency: metadata[3],
+          exchangeRate: 1,
+          date,
+          paidBy,
+          category: 'Other',
+          splitMode: 'exact',
+          splits: { [splitMember]: Math.round(splitAmount * 100) / 100 },
+          originalSplits: { [splitMember]: Math.round(splitAmount * 100) / 100 },
+          createdBy: currentUser.username,
+          createdAt: now,
+          updatedBy: null,
+          updatedAt: null,
+          isSettlement: false
+        };
+      });
+
+      const actor = currentUser.username.trim().toLowerCase();
+      return {
+        code: generateRoomCode(),
+        name: metadata[2].trim(),
+        currency: metadata[3],
+        createdBy: actor,
+        managers: [actor],
+        members: members.map(member => member.trim()),
+        expenses
+      };
+    }
+
     window.triggerImportFile = function() {
       if (!requireSignedIn()) return;
       const input = document.getElementById('importFileInput');
@@ -2554,6 +2818,17 @@
 
       try {
         const text = await file.text();
+        if (file.name.toLowerCase().endsWith('.csv')) {
+          const settlementRoom = parseSettlementCsv(text);
+          while (await loadRoomByCode(settlementRoom.code, { withExpenses: false })) {
+            settlementRoom.code = generateRoomCode();
+          }
+          const imported = await replaceRoomFromBackup(settlementRoom);
+          if (!imported) return;
+          openRoom(settlementRoom);
+          showToast(t('toastSettlementCsvImported', { name: settlementRoom.name }), "📂");
+          return;
+        }
         const parsed = JSON.parse(text);
         const groupData = parsed && parsed.group ? parsed.group : parsed;
 
@@ -2612,7 +2887,9 @@
         showToast(t('toastBackupImported', { name: sanitizedRoom.name }), "📂");
       } catch (err) {
         console.error("Failed to import backup:", err);
-        showToast(t('toastInvalidBackup'), "⚠️");
+        showToast(file.name.toLowerCase().endsWith('.csv')
+          ? t('toastInvalidSettlementCsv')
+          : t('toastInvalidBackup'), "⚠️");
       }
     };
 
@@ -2879,6 +3156,89 @@
       return { balances, settlements, totalSpend, regularExpenseCount };
     }
 
+    window.openGroupStats = function() {
+      if (!currentRoom) return;
+      const activeExpenses = (currentRoom.expenses || []).filter(exp => !exp.deleted && !exp.isSettlement);
+      const { balances, totalSpend, regularExpenseCount } = computeBalancesAndDebts(currentRoom);
+      const categoryTotals = {};
+      const memberPayments = {};
+      activeExpenses.forEach(exp => {
+        const amount = Number(exp.amount || 0);
+        const category = exp.category || 'Other';
+        categoryTotals[category] = (categoryTotals[category] || 0) + amount;
+        memberPayments[exp.paidBy] = (memberPayments[exp.paidBy] || 0) + amount;
+      });
+
+      const dates = activeExpenses.map(exp => exp.date).filter(Boolean).sort();
+      const dateRange = dates.length
+        ? `${formatDisplayDate(dates[0])} – ${formatDisplayDate(dates[dates.length - 1])}`
+        : t('statsNoDateRange');
+      const categories = Object.entries(categoryTotals).sort((a, b) => b[1] - a[1]);
+      const maxCategorySpend = Math.max(0, ...categories.map(([, amount]) => amount));
+      const payments = currentRoom.members
+        .map(member => [member, memberPayments[member] || 0])
+        .sort((a, b) => b[1] - a[1]);
+
+      document.getElementById('groupStatsContent').innerHTML = `
+        <div class="grid grid-cols-2 gap-3">
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70">
+            <div class="text-xs text-slate-500">${t('statsTotalSpend')}</div>
+            <div class="font-extrabold mt-1">${formatMoney(totalSpend, currentRoom.currency)}</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70">
+            <div class="text-xs text-slate-500">${t('statsExpenseCount')}</div>
+            <div class="font-extrabold mt-1">${regularExpenseCount}</div>
+          </div>
+        </div>
+        <div>
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">${t('statsDateRange')}</div>
+          <div class="text-sm">${escapeHtml(dateRange)}</div>
+        </div>
+        <div>
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">${t('statsCategories')}</div>
+          ${categories.length ? `<div class="space-y-2">${categories.map(([category, amount]) => `
+            <div>
+              <div class="flex justify-between gap-3 text-xs mb-1">
+                <span>${escapeHtml(getCategoryLabel(category))}</span>
+                <span class="font-semibold">${formatMoney(amount, currentRoom.currency)}</span>
+              </div>
+              <div class="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                <div class="h-full rounded-full bg-indigo-500" style="width:${maxCategorySpend ? amount / maxCategorySpend * 100 : 0}%"></div>
+              </div>
+            </div>
+          `).join('')}</div>` : `<div class="text-sm text-slate-400">${t('statsNoData')}</div>`}
+        </div>
+        <div>
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">${t('statsMemberPayments')}</div>
+          <div class="space-y-2">${payments.map(([member, amount]) => `
+            <div class="flex justify-between gap-3 text-sm">
+              <span>${escapeHtml(member)}</span>
+              <span class="font-semibold">${formatMoney(amount, currentRoom.currency)}</span>
+            </div>
+          `).join('')}</div>
+        </div>
+        <div>
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">${t('statsMemberBalances')}</div>
+          <div class="space-y-2">${currentRoom.members.map(member => {
+            const balance = Math.round((balances[member] || 0) * 100) / 100;
+            const label = balance > 0.009
+              ? `${t('getsBackLabel')} ${formatMoney(balance, currentRoom.currency)}`
+              : balance < -0.009
+                ? `${t('owesLabel')} ${formatMoney(Math.abs(balance), currentRoom.currency)}`
+                : t('settledLabel');
+            return `<div class="flex justify-between gap-3 text-sm">
+              <span>${escapeHtml(member)}</span><span class="font-semibold">${label}</span>
+            </div>`;
+          }).join('')}</div>
+        </div>
+      `;
+      document.getElementById('groupStatsModal').classList.remove('hidden');
+    };
+
+    window.closeGroupStats = function() {
+      document.getElementById('groupStatsModal').classList.add('hidden');
+    };
+
     // --- Render Active Group Dashboard ---
     window.renderDashboard = function() {
       if (!currentRoom) return;
@@ -2941,15 +3301,6 @@
       const avg = currentRoom.members.length ? totalSpend / currentRoom.members.length : 0;
       document.getElementById('metricAvgPerson').textContent = formatMoney(avg, curr);
       document.getElementById('metricMemberCount').textContent = t('acrossMembersCount', { n: currentRoom.members.length });
-
-      const statusEl = document.getElementById('metricSettlementCount');
-      if (settlements.length === 0) {
-        statusEl.textContent = t('allSettled');
-        statusEl.className = "text-2xl font-extrabold mt-1 text-emerald-600 dark:text-emerald-400";
-      } else {
-        statusEl.textContent = t('transfersCount', { n: settlements.length });
-        statusEl.className = "text-2xl font-extrabold mt-1 text-amber-600 dark:text-amber-400";
-      }
 
       const settlementsEl = document.getElementById('settlementsList');
       if (settlements.length === 0) {
