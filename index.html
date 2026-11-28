@@ -308,19 +308,21 @@
     </div>
 
     <!-- Summary Metrics Row -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+    <div class="grid grid-cols-1 gap-4">
       <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
-        <span data-i18n="totalGroupSpendLabel" class="text-xs font-semibold uppercase tracking-wider text-slate-400">Total Group Spend</span>
-        <div id="metricTotalSpend" class="text-2xl font-extrabold mt-1 text-slate-900 dark:text-white">0.00 Kč</div>
-        <span id="metricExpenseCount" class="text-xs text-slate-500 mt-1 block">0 expenses logged</span>
+        <button id="metricTotalSpendButton" type="button" onclick="toggleMetricSpendBreakdown()" aria-expanded="false" aria-controls="metricSpendBreakdown"
+          class="w-full text-left rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
+          <span class="flex items-center justify-between gap-2">
+            <span data-i18n="totalGroupSpendLabel" class="text-xs font-semibold uppercase tracking-wider text-slate-400">Total Group Spend</span>
+            <span id="metricSpendBreakdownChevron" aria-hidden="true" class="text-slate-400 transition-transform">⌄</span>
+          </span>
+          <span id="metricTotalSpend" class="block text-2xl font-extrabold mt-1 text-slate-900 dark:text-white">0.00 Kč</span>
+          <span id="metricExpenseCount" class="text-xs text-slate-500 mt-1 block">0 expenses logged</span>
+          <span data-i18n="spendCurrencyDetailsHint" class="text-[11px] text-indigo-600 dark:text-indigo-400 mt-2 block">Click to see totals by currency</span>
+        </button>
+        <div id="metricSpendBreakdown" role="region" aria-label="Spending by currency"
+          class="hidden mt-3 pt-3 border-t border-slate-200 dark:border-slate-700 space-y-2"></div>
       </div>
-
-      <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
-        <span data-i18n="avgPerPersonLabel" class="text-xs font-semibold uppercase tracking-wider text-slate-400">Average Per Person</span>
-        <div id="metricAvgPerson" class="text-2xl font-extrabold mt-1 text-slate-900 dark:text-white">0.00 Kč</div>
-        <span id="metricMemberCount" class="text-xs text-slate-500 mt-1 block">Across 0 members</span>
-      </div>
-
     </div>
 
     <!-- Main Two-Column Content -->
@@ -1011,8 +1013,7 @@
         addExpenseBtn: "Add Expense",
         totalGroupSpendLabel: "Total Group Spend",
         expensesLoggedCount: "{n} expenses logged",
-        avgPerPersonLabel: "Average Per Person",
-        acrossMembersCount: "Across {n} members",
+        spendCurrencyDetailsHint: "Click to see totals by currency",
         whoOwesWhomTitle: "Who Owes Whom",
         simplifiedBadge: "Simplified",
         noDebtsMessage: "Everyone is square! No debts to settle.",
@@ -1296,8 +1297,7 @@
         addExpenseBtn: "Přidat výdaj",
         totalGroupSpendLabel: "Celkové výdaje skupiny",
         expensesLoggedCount: "Zapsáno výdajů: {n}",
-        avgPerPersonLabel: "Průměr na osobu",
-        acrossMembersCount: "Mezi {n} členy",
+        spendCurrencyDetailsHint: "Kliknutím zobrazíte částky podle měny",
         whoOwesWhomTitle: "Kdo komu dluží",
         simplifiedBadge: "Zjednodušeno",
         noDebtsMessage: "Všichni jsou vyrovnaní! Žádné dluhy k úhradě.",
@@ -2813,6 +2813,15 @@
       renderDashboard();
     };
 
+    window.toggleMetricSpendBreakdown = function() {
+      const button = document.getElementById('metricTotalSpendButton');
+      const breakdown = document.getElementById('metricSpendBreakdown');
+      const isOpen = button.getAttribute('aria-expanded') === 'true';
+      button.setAttribute('aria-expanded', String(!isOpen));
+      breakdown.classList.toggle('hidden', isOpen);
+      document.getElementById('metricSpendBreakdownChevron').classList.toggle('rotate-180', !isOpen);
+    };
+
     function getExpenseDateBounds(mode, daysValue, fromValue, toValue) {
       if (mode === 'range') {
         const fromDate = fromValue || '';
@@ -3933,16 +3942,29 @@
         `;
       }).join('');
 
-      const { balancesByCurrency, settlements, totalSpendByCurrency, regularExpenseCount } = computeBalancesAndDebts(currentRoom);
+      const { balancesByCurrency, settlements } = computeBalancesAndDebts(currentRoom);
 
-      document.getElementById('metricTotalSpend').textContent = formatCurrencyTotals(totalSpendByCurrency, curr);
-      document.getElementById('metricExpenseCount').textContent = t('expensesLoggedCount', { n: regularExpenseCount });
-      const averageByCurrency = {};
-      Object.entries(totalSpendByCurrency).forEach(([currency, amount]) => {
-        averageByCurrency[currency] = currentRoom.members.length ? amount / currentRoom.members.length : 0;
+      const regularExpenses = (currentRoom.expenses || []).filter(exp => !exp.deleted && !exp.isSettlement);
+      const totalSpendMainCurrency = regularExpenses.reduce((total, exp) => total + Number(exp.amount || 0), 0);
+      const spendByCurrency = {};
+      regularExpenses.forEach(exp => {
+        const currency = exp.originalCurrency || curr;
+        const amount = Number(exp.originalAmount ?? exp.amount ?? 0);
+        spendByCurrency[currency] = (spendByCurrency[currency] || 0) + amount;
       });
-      document.getElementById('metricAvgPerson').textContent = formatCurrencyTotals(averageByCurrency, curr);
-      document.getElementById('metricMemberCount').textContent = t('acrossMembersCount', { n: currentRoom.members.length });
+      document.getElementById('metricTotalSpend').textContent = formatMoney(totalSpendMainCurrency, curr);
+      document.getElementById('metricExpenseCount').textContent = t('expensesLoggedCount', { n: regularExpenses.length });
+      const spendBreakdown = document.getElementById('metricSpendBreakdown');
+      spendBreakdown.setAttribute('aria-label', t('totalSpendByCurrencyLabel'));
+      const currencyTotals = Object.entries(spendByCurrency).sort(([a], [b]) => a.localeCompare(b));
+      spendBreakdown.innerHTML = currencyTotals.length
+        ? currencyTotals.map(([currency, amount]) => `
+            <div class="flex items-center justify-between gap-3 text-sm">
+              <span class="text-slate-500 dark:text-slate-400">${escapeHtml(currency)} (${escapeHtml(getCurrencyCode(currency))})</span>
+              <span class="font-semibold text-slate-900 dark:text-white">${formatMoney(amount, currency)}</span>
+            </div>
+          `).join('')
+        : `<div class="text-sm text-slate-400">${t('statsNoData')}</div>`;
 
       const settlementsEl = document.getElementById('settlementsList');
       if (settlements.length === 0) {

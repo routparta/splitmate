@@ -13,6 +13,7 @@ SplitMate je webová aplikace pro sdílení skupinových výdajů a jejich jedno
 - Zaznamenání částečné platby s vlastním popisem, částkou a měnou; částka je omezena aktuální výší navrženého dluhu.
 - Záznam historie změn jednotlivých výdajů a možnost zaznamenat provedenou platbu.
 - Statistiky skupiny: výdaje podle kategorie, částky zaplacené jednotlivými členy a aktuální bilance.
+- Hlavní dlaždice zobrazuje celkové výdaje v hlavní měně skupiny; po rozkliknutí ukáže částky v jednotlivých měnách.
 - Historie akcí celé skupiny na samostatné stránce a osobní historie člena.
 - Statistiky člena: zaplacené částky, jeho podíly na výdajích, počet souvisejících výdajů, bilance a kategorie.
 - Filtrování seznamu výdajů podle posledních X dní nebo vlastního rozsahu od–do.
@@ -44,6 +45,7 @@ SplitMate is a web app for sharing group expenses and settling balances. Groups 
 - Partial settlement payments with a custom description, amount, and currency, capped at the current suggested debt.
 - Per-expense change history and the ability to record a completed settlement payment.
 - Group statistics for spending by category, amounts paid by each member, and current balances.
+- The main summary tile shows total spending in the group's main currency; click it to see totals in each currency.
 - A dedicated group activity history page and a personal history for each member.
 - Member statistics for amounts paid, expense shares, related expense count, balance, and categories.
 - Filter the expense list by the last X days or a custom date range.
