@@ -2451,6 +2451,25 @@
       return /^\d{4}-\d{2}/.test(dateStr || '') ? dateStr.slice(0, 7) : new Date().toISOString().slice(0, 7);
     }
 
+    function expenseEventTimestamp(expense) {
+      const dateStr = String(expense && expense.date || '').trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+        const midnight = new Date(`${dateStr}T00:00:00`);
+        return isNaN(midnight.getTime()) ? Number(expense.createdAt || 0) : midnight.getTime();
+      }
+      if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(dateStr)) {
+        const eventDate = new Date(dateStr.replace(' ', 'T'));
+        return isNaN(eventDate.getTime()) ? Number(expense.createdAt || 0) : eventDate.getTime();
+      }
+      return Number(expense.createdAt || 0);
+    }
+
+    function compareExpensesNewestFirst(a, b) {
+      const eventDiff = expenseEventTimestamp(b) - expenseEventTimestamp(a);
+      if (eventDiff !== 0) return eventDiff;
+      return Number(b.createdAt || 0) - Number(a.createdAt || 0);
+    }
+
     function groupByMonth(expenses) {
       const map = {};
       (expenses || []).forEach(exp => {
@@ -2474,15 +2493,7 @@
       }));
       return Array.from(byId.values())
         .filter(e => mode === 'deleted' ? Boolean(e.deleted) : !e.deleted)
-        .sort((a, b) => {
-          const aDate = /^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2})?/.test(a.date || '')
-            ? new Date(String(a.date).replace(' ', 'T')).getTime()
-            : 0;
-          const bDate = /^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2})?/.test(b.date || '')
-            ? new Date(String(b.date).replace(' ', 'T')).getTime()
-            : 0;
-          return (bDate || Number(b.createdAt || 0)) - (aDate || Number(a.createdAt || 0));
-        });
+        .sort(compareExpensesNewestFirst);
     }
 
     function pruneEmptyMonths(map) {
@@ -4364,15 +4375,7 @@
         document.getElementById('expenseDateTo').value
       );
       document.getElementById('expenseDateFilterError').classList.toggle('hidden', dateBounds.valid);
-      const expenses = [...(currentRoom.expenses || [])].sort((a, b) => {
-        const aDate = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2})?/.test(a.date || '')
-          ? new Date(String(a.date).replace(' ', 'T')).getTime()
-          : 0;
-        const bDate = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2})?/.test(b.date || '')
-          ? new Date(String(b.date).replace(' ', 'T')).getTime()
-          : 0;
-        return (bDate || Number(b.createdAt || 0)) - (aDate || Number(a.createdAt || 0));
-      }).filter(exp => {
+      const expenses = [...(currentRoom.expenses || [])].sort(compareExpensesNewestFirst).filter(exp => {
         if (!dateBounds.valid) return false;
         const expenseDate = exp.date || '';
         if (dateBounds.fromDate && (!expenseDate || expenseDate < dateBounds.fromDate)) return false;
