@@ -150,6 +150,15 @@
             </div>
           </div>
 
+          <div>
+            <label data-i18n="balanceCurrencyModeLabel" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">How should currencies be balanced?</label>
+            <select id="newGroupCurrencyMode" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm">
+              <option value="base" data-i18n="balanceCurrencyBaseOption">Convert all expenses to the group currency</option>
+              <option value="separate" data-i18n="balanceCurrencySeparateOption">Keep balances separate by currency</option>
+            </select>
+            <p data-i18n="balanceCurrencyModeHelp" class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">You can change this later in group management.</p>
+          </div>
+
           <!-- Draft Members List -->
           <div>
             <div class="flex items-center justify-between mb-1.5">
@@ -228,6 +237,7 @@
         <div class="flex items-center gap-2.5 flex-wrap">
           <h1 id="groupTitle" class="text-2xl font-extrabold tracking-tight">Group Name</h1>
           <span id="groupCurrencyBadge" class="px-2.5 py-0.5 rounded-lg text-xs font-bold bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800">Kč</span>
+          <span id="groupCurrencyModeBadge" class="px-2.5 py-0.5 rounded-lg text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"></span>
           <span id="groupRoleBadge" class="hidden px-2.5 py-0.5 rounded-lg text-xs font-bold bg-violet-50 dark:bg-violet-950/80 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800"></span>
         </div>
         <div class="flex items-center gap-2 mt-2 flex-wrap" id="groupMembersBar">
@@ -264,6 +274,12 @@
           class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/70 text-xs font-semibold text-indigo-700 dark:text-indigo-200 transition">
           <span aria-hidden="true">📊</span>
           <span data-i18n="groupStatsBtn">Statistics</span>
+        </button>
+
+        <button onclick="openGroupHistory()"
+          class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 transition">
+          <span aria-hidden="true">🕘</span>
+          <span data-i18n="groupHistoryBtn">History</span>
         </button>
 
         <button onclick="triggerImportFile()" id="groupImportBtn"
@@ -362,17 +378,110 @@
     </div>
   </main>
 
+  <!-- VIEW: GROUP / MEMBER HISTORY -->
+  <main id="historyView" class="hidden flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
+      <div class="flex items-center gap-3 mb-5">
+        <button onclick="closeHistoryPage()"
+          class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold transition">
+          <span data-i18n="backToGroupBtn">← Back to group</span>
+        </button>
+        <h2 id="historyPageTitle" class="text-xl font-bold"></h2>
+      </div>
+      <div id="historyPageContent" class="space-y-3">
+        <!-- Loaded history events -->
+      </div>
+    </div>
+  </main>
+
   <!-- MODAL: GROUP STATISTICS -->
   <div id="groupStatsModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
     <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-200 dark:border-slate-800 my-8">
       <div class="flex items-center justify-between mb-5">
-        <h3 data-i18n="groupStatsTitle" class="text-lg font-bold">Group Statistics</h3>
+        <h3 id="groupStatsTitle" data-i18n="groupStatsTitle" class="text-lg font-bold">Group Statistics</h3>
         <button onclick="closeGroupStats()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white">✕</button>
       </div>
       <div id="groupStatsContent" class="space-y-5"></div>
       <div class="flex justify-end mt-6">
         <button type="button" onclick="closeGroupStats()" data-i18n="closeBtn"
           class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: RECORD PARTIAL SETTLEMENT -->
+  <div id="settlementModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 dark:border-slate-800 my-8">
+      <div class="flex items-center justify-between mb-5">
+        <h3 data-i18n="recordSettlementTitle" class="text-lg font-bold">Record a payment</h3>
+        <button type="button" onclick="closeSettlementModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white">✕</button>
+      </div>
+      <form onsubmit="saveSettlementPayment(event)" class="space-y-4">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label data-i18n="fromMemberLabel" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Paid by</label>
+            <div id="settlementFrom" class="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 text-sm font-semibold"></div>
+          </div>
+          <div>
+            <label data-i18n="toMemberLabel" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Paid to</label>
+            <div id="settlementTo" class="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 text-sm font-semibold"></div>
+          </div>
+        </div>
+        <div>
+          <label data-i18n="settlementDescriptionLabel" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Payment description</label>
+          <input id="settlementTitle" type="text" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label data-i18n="settlementAmountTitle" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Amount</label>
+            <input id="settlementAmount" type="number" step="0.01" min="0.01" required oninput="updateSettlementAmountLimit()"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <span id="settlementMaxHint" class="text-[11px] text-slate-500 mt-1 block"></span>
+          </div>
+          <div>
+            <label data-i18n="currencyLabel" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Currency</label>
+            <select id="settlementCurrency" onchange="handleSettlementCurrencyChange()"
+              class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
+          </div>
+        </div>
+        <div id="settlementFxBox" class="hidden p-3 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200/80 dark:border-indigo-800/70 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span id="settlementFxLabel" class="text-xs font-semibold text-indigo-900 dark:text-indigo-200"></span>
+            <span id="settlementFxStatus" class="text-[11px] text-indigo-600 dark:text-indigo-400"></span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="settlementFxFrom" class="text-xs font-mono"></span>
+            <input id="settlementExchangeRate" type="number" step="0.0001" min="0.0001" oninput="updateSettlementAmountLimit()"
+              class="w-24 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-700 text-xs font-mono font-bold text-right focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <span id="settlementFxTo" class="text-xs font-mono"></span>
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeSettlementModal()" data-i18n="cancelBtn"
+            class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancel</button>
+          <button type="submit" id="settlementSaveBtn" data-i18n="saveSettlementBtn"
+            class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition">Record payment</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: MEMBER ACTIONS -->
+  <div id="memberActionsModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-200 dark:border-slate-800">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="memberActionsTitle" class="text-lg font-bold"></h3>
+        <button onclick="closeMemberActions()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white">✕</button>
+      </div>
+      <div class="space-y-2">
+        <button onclick="showMemberStats()"
+          class="w-full px-4 py-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/70 text-left text-sm font-semibold text-indigo-700 dark:text-indigo-200 transition">
+          <span data-i18n="memberStatsBtn">View statistics</span>
+        </button>
+        <button onclick="openMemberHistory()"
+          class="w-full px-4 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-left text-sm font-semibold transition">
+          <span data-i18n="memberHistoryBtn">View personal history</span>
+        </button>
       </div>
     </div>
   </div>
@@ -390,6 +499,19 @@
 
       <div id="groupManagersInfoBox" class="mb-4 p-3 rounded-xl bg-violet-50/70 dark:bg-violet-950/40 border border-violet-200/80 dark:border-violet-800/70 text-xs text-violet-900 dark:text-violet-200">
         <!-- Creator & current managers info -->
+      </div>
+
+      <div class="p-4 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200/80 dark:border-indigo-800/70 space-y-3 mb-5">
+        <label for="groupCurrencyMode" data-i18n="balanceCurrencyModeLabel" class="block text-xs font-semibold uppercase tracking-wider text-indigo-900 dark:text-indigo-200">How should currencies be balanced?</label>
+        <select id="groupCurrencyMode" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <option value="base" data-i18n="balanceCurrencyBaseOption">Convert all expenses to the group currency</option>
+          <option value="separate" data-i18n="balanceCurrencySeparateOption">Keep balances separate by currency</option>
+        </select>
+        <p data-i18n="balanceCurrencyModeHelp" class="text-[11px] text-slate-500 dark:text-slate-400">Changing this also recalculates past expenses from their original amounts.</p>
+        <div class="flex justify-end">
+          <button type="button" onclick="saveGroupCurrencyMode()" data-i18n="saveCurrencyModeBtn"
+            class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">Save currency mode</button>
+        </div>
       </div>
 
       <!-- Promote User / Member to Manager Form -->
@@ -601,6 +723,7 @@
             <span id="fxUnitSuffix" class="text-xs font-mono text-slate-600 dark:text-slate-300">CZK</span>
             <span class="ml-auto text-xs font-bold text-indigo-700 dark:text-indigo-300" id="fxConvertedPreview">≈ 0.00 Kč</span>
           </div>
+          <p id="fxCurrencyModeNote" class="hidden text-[11px] text-indigo-700 dark:text-indigo-300"></p>
         </div>
 
         <div class="grid grid-cols-2 gap-3">
@@ -772,7 +895,19 @@
         exportExpensesCsvBtn: "Expenses CSV",
         exportSettlementCsvBtn: "Settlement CSV",
         groupStatsBtn: "Statistics",
+        groupHistoryBtn: "History",
+        backToGroupBtn: "← Back to group",
+        memberStatsBtn: "View statistics",
+        memberHistoryBtn: "View personal history",
         groupStatsTitle: "Group Statistics",
+        memberStatsTitle: "{member} — Statistics",
+        memberActionsTitle: "{member}",
+        groupHistoryTitle: "Group History",
+        memberHistoryTitle: "{member} — Personal History",
+        historyPageLoading: "Loading history…",
+        historyPageEmpty: "No recorded history.",
+        historyOffline: "History is only available while connected to Firebase.",
+        historyPageError: "Could not load group history. Check your connection and try again.",
         closeBtn: "Close",
         statsTotalSpend: "Total expenses",
         statsExpenseCount: "Expenses recorded",
@@ -780,8 +915,39 @@
         statsCategories: "Spending by category",
         statsMemberPayments: "Paid by member",
         statsMemberBalances: "Current balances",
+        memberPaidTotal: "Paid by this member",
+        memberShareTotal: "Member's expense shares",
+        memberExpenseCount: "Expenses involving member",
+        memberCurrentBalance: "Current balance",
         statsNoData: "No expense data yet.",
         statsNoDateRange: "No expenses",
+        balanceCurrencyModeLabel: "How should currencies be balanced?",
+        balanceCurrencyBaseOption: "Convert all expenses to the group currency",
+        balanceCurrencySeparateOption: "Keep balances separate by currency",
+        balanceCurrencyModeHelp: "Changing this also recalculates past expenses from their original amounts.",
+        currencyModeBaseBadge: "Converted to {currency}",
+        currencyModeSeparateBadge: "Separate currencies",
+        separateCurrencyLabel: "Balance kept in this currency",
+        saveCurrencyModeBtn: "Save currency mode",
+        toastCurrencyModeSaved: "Group currency mode updated.",
+        currencyModeRateNote: "Rate is saved for reference; balances stay in the expense currency.",
+        settlementDescriptionLabel: "Payment description",
+        recordSettlementTitle: "Record a payment",
+        saveSettlementBtn: "Record payment",
+        fromMemberLabel: "Paid by",
+        toMemberLabel: "Paid to",
+        settlementDefaultTitle: "Payment from {from} to {to}",
+        settlementCsvTitle: "Settlement: {payer} paid for {member}",
+        settlementMaxHint: "Maximum: {amount}",
+        settlementFxRateLabel: "Exchange rate to group currency",
+        settlementFxLoading: "Loading rate…",
+        settlementFxLive: "Live rate",
+        settlementFxFallback: "Approximate rate",
+        settlementAmountLimitError: "Enter an amount above zero, no greater than the current debt.",
+        settlementCurrencyUnavailable: "There is no current debt between these members in that currency.",
+        settlementAmountTitle: "Amount",
+        balancesByCurrencyLabel: "Balances by currency",
+        totalSpendByCurrencyLabel: "Total spend by currency",
         importBtnShort: "Import",
         manageGroupBtn: "Manage Group",
         roleManagerBadge: "Group Manager",
@@ -963,6 +1129,7 @@
         toastExpenseUpdated: "Expense updated!",
         toastExpenseAdded: "Expense added!",
         toastSettlementRecorded: "Settlement recorded: {from} → {to}",
+        toastSettlementPartialRecorded: "Payment recorded: {from} → {to} ({amount})",
         toastEntryDeleted: "Entry deleted",
         toastCloudSaveFailed: "Could not save to the cloud. Check your connection and try again.",
         toastCloudReadFailed: "Could not reach the cloud database. Showing the offline copy if there is one.",
@@ -1005,7 +1172,19 @@
         exportExpensesCsvBtn: "Výdaje CSV",
         exportSettlementCsvBtn: "Vyrovnání CSV",
         groupStatsBtn: "Statistiky",
+        groupHistoryBtn: "Historie",
+        backToGroupBtn: "← Zpět do skupiny",
+        memberStatsBtn: "Zobrazit statistiky",
+        memberHistoryBtn: "Zobrazit osobní historii",
         groupStatsTitle: "Statistiky skupiny",
+        memberStatsTitle: "Statistiky — {member}",
+        memberActionsTitle: "{member}",
+        groupHistoryTitle: "Historie skupiny",
+        memberHistoryTitle: "Osobní historie — {member}",
+        historyPageLoading: "Načítám historii…",
+        historyPageEmpty: "Zatím není zaznamenána žádná historie.",
+        historyOffline: "Historie je dostupná pouze při připojení k Firebase.",
+        historyPageError: "Historii se nepodařilo načíst. Zkontrolujte připojení a zkuste to znovu.",
         closeBtn: "Zavřít",
         statsTotalSpend: "Celkové výdaje",
         statsExpenseCount: "Počet výdajů",
@@ -1013,8 +1192,39 @@
         statsCategories: "Výdaje podle kategorie",
         statsMemberPayments: "Kolik kdo zaplatil",
         statsMemberBalances: "Aktuální bilance",
+        memberPaidTotal: "Částka zaplacená členem",
+        memberShareTotal: "Podíly člena na výdajích",
+        memberExpenseCount: "Výdaje, kterých se účastnil(a)",
+        memberCurrentBalance: "Aktuální bilance",
         statsNoData: "Zatím nejsou zaznamenané žádné výdaje.",
         statsNoDateRange: "Bez výdajů",
+        balanceCurrencyModeLabel: "Jak počítat dluhy v různých měnách?",
+        balanceCurrencyBaseOption: "Přepočítat všechny výdaje na hlavní měnu skupiny",
+        balanceCurrencySeparateOption: "Vést zůstatky zvlášť pro každou měnu",
+        balanceCurrencyModeHelp: "Změna přepočítá i dosavadní výdaje podle jejich původní částky a rozdělení.",
+        currencyModeBaseBadge: "Přepočet na {currency}",
+        currencyModeSeparateBadge: "Samostatné měny",
+        separateCurrencyLabel: "Dluh zůstává v této měně",
+        saveCurrencyModeBtn: "Uložit režim měn",
+        toastCurrencyModeSaved: "Režim měn skupiny byl změněn.",
+        currencyModeRateNote: "Kurz se uloží pro informaci; dluh zůstane v měně výdaje.",
+        settlementDescriptionLabel: "Popis platby",
+        recordSettlementTitle: "Zaznamenat platbu",
+        saveSettlementBtn: "Zaznamenat platbu",
+        fromMemberLabel: "Kdo platil",
+        toMemberLabel: "Komu",
+        settlementDefaultTitle: "Platba: {from} → {to}",
+        settlementCsvTitle: "Vyrovnání: {payer} zaplatil(a) za {member}",
+        settlementMaxHint: "Maximum: {amount}",
+        settlementFxRateLabel: "Kurz vůči hlavní měně skupiny",
+        settlementFxLoading: "Načítám kurz…",
+        settlementFxLive: "Aktuální kurz",
+        settlementFxFallback: "Orientační kurz",
+        settlementAmountLimitError: "Zadejte částku větší než nula a nejvýše ve výši aktuálního dluhu.",
+        settlementCurrencyUnavailable: "Mezi těmito členy v této měně není aktuální dluh.",
+        settlementAmountTitle: "Částka",
+        balancesByCurrencyLabel: "Bilance podle měny",
+        totalSpendByCurrencyLabel: "Celkové výdaje podle měny",
         importBtnShort: "Import",
         manageGroupBtn: "Správa skupiny",
         roleManagerBadge: "Správce skupiny",
@@ -1196,6 +1406,7 @@
         toastExpenseUpdated: "Výdaj aktualizován!",
         toastExpenseAdded: "Výdaj přidán!",
         toastSettlementRecorded: "Vyrovnání uloženo: {from} → {to}",
+        toastSettlementPartialRecorded: "Platba uložena: {from} → {to} ({amount})",
         toastEntryDeleted: "Položka smazána",
         toastCloudSaveFailed: "Nepodařilo se uložit do cloudu. Zkontrolujte připojení a zkuste to znovu.",
         toastCloudReadFailed: "Cloudová databáze není dostupná. Zobrazuji offline kopii, pokud existuje.",
@@ -1727,6 +1938,7 @@
         return;
       }
       document.getElementById('promoteUsernameInput').value = '';
+      document.getElementById('groupCurrencyMode').value = currentRoom.currencyMode === 'separate' ? 'separate' : 'base';
       document.getElementById('groupManageModal').classList.remove('hidden');
 
       const usernames = new Set((currentRoom.members || []).map(m => String(m).toLowerCase()));
@@ -1750,6 +1962,19 @@
 
     window.closeGroupManageModal = function() {
       document.getElementById('groupManageModal').classList.add('hidden');
+    };
+
+    window.saveGroupCurrencyMode = async function() {
+      if (!currentRoom || !isGroupManager(currentRoom)) return;
+      const currencyMode = document.getElementById('groupCurrencyMode').value === 'separate'
+        ? 'separate'
+        : 'base';
+      if (currencyMode === (currentRoom.currencyMode === 'separate' ? 'separate' : 'base')) return;
+      const saved = await updateRoomMeta(
+        { currencyMode },
+        meta => { meta.currencyMode = currencyMode; }
+      );
+      if (saved) showToast(t('toastCurrencyModeSaved'));
     };
 
     function renderGroupManagersModal() {
@@ -2169,6 +2394,7 @@
         ...meta,
         createdBy: meta.createdBy || null,
         managers: normalizeManagers(meta),
+        currencyMode: meta.currencyMode === 'separate' ? 'separate' : 'base',
         schemaVersion: 2
       };
       saveRoomToLocalCache({ ...normalized, expenses: expenses || [], deletedExpenses: deletedExpenses || [] });
@@ -2292,11 +2518,17 @@
     }
 
     function buildHistoryEntry(action, before, after) {
+      const involvedMembers = new Set();
+      [before, after].filter(Boolean).forEach(expense => {
+        if (expense.paidBy) involvedMembers.add(expense.paidBy);
+        Object.keys(expense.splits || {}).forEach(member => involvedMembers.add(member));
+      });
       return {
         expenseId: after.id,
         action,
         actor: currentUser ? currentUser.username : '',
         title: String(after.title || ''),
+        involvedMembers: Array.from(involvedMembers),
         changes: (action === 'edited' && before) ? diffExpenses(before, after) : [],
         snapshot: after
       };
@@ -2310,6 +2542,29 @@
       const refFor = (k) => doc(db, 'splitmate_rooms', code, 'months', k);
       const result = await runTransaction(db, async (tx) => {
         const snaps = await Promise.all(uniqueKeys.map(k => tx.get(refFor(k))));
+        if (change.type === 'upsert' && change.expense.isSettlement) {
+          const [roomSnap, allMonthsSnap] = await Promise.all([
+            tx.get(doc(db, 'splitmate_rooms', code)),
+            tx.get(collection(db, 'splitmate_rooms', code, 'months'))
+          ]);
+          if (!roomSnap.exists()) throw errWithCode('settlement-limit');
+          const freshMonthMap = {};
+          allMonthsSnap.forEach(monthSnap => { freshMonthMap[monthSnap.id] = monthSnap.data().expenses || []; });
+          const freshRoom = {
+            ...roomSnap.data(),
+            members: roomSnap.data().members || [],
+            expenses: assembleExpenses(freshMonthMap)
+          };
+          const payment = expenseValuesForBalance(change.expense, freshRoom);
+          const balances = computeBalancesAndDebts(freshRoom).balancesByCurrency[payment.currency] || {};
+          const debtorBalance = Number(balances[change.expense.paidBy] || 0);
+          const creditor = Object.keys(payment.splits)[0];
+          const creditorBalance = Number(balances[creditor] || 0);
+          if (!creditor || debtorBalance >= -0.009 || creditorBalance <= 0.009
+            || payment.amount > Math.min(-debtorBalance, creditorBalance) + 0.001) {
+            throw errWithCode('settlement-limit');
+          }
+        }
         const map = {};
         uniqueKeys.forEach((k, i) => {
           map[k] = snaps[i].exists() ? [...(snaps[i].data().expenses || [])] : [];
@@ -2348,6 +2603,7 @@
       console.error("Saving expense failed:", err);
       if (err && err.code === 'forbidden') showToast(t('toastNotAllowedExpense'), "🔒");
       else if (err && err.code === 'gone') showToast(t('toastExpenseGone'), "⚠️");
+      else if (err && err.code === 'settlement-limit') showToast(t('settlementAmountLimitError'), "⚠️");
       else showToast(t('toastCloudSaveFailed'), "⚠️");
     }
 
@@ -2499,6 +2755,118 @@
       renderDashboard();
     };
 
+    let historyPageRequest = 0;
+
+    function expenseInvolvesMember(expense, member) {
+      return Boolean(expense && (
+        expense.paidBy === member
+        || Object.prototype.hasOwnProperty.call(expense.splits || {}, member)
+      ));
+    }
+
+    function historyEntryInvolvesMember(entry, expense, member) {
+      if (Array.isArray(entry.involvedMembers) && entry.involvedMembers.includes(member)) return true;
+      if (expenseInvolvesMember(expense, member) || expenseInvolvesMember(entry.snapshot, member)) return true;
+      if (entry.actor === member) return true;
+      return (entry.changes || []).some(change => {
+        if (change.field === 'paidBy') return change.from === member || change.to === member;
+        if (change.field !== 'splits') return false;
+        const escaped = member.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const memberAmount = new RegExp(`(?:^|, )${escaped} -?\\d+(?:\\.\\d+)?(?:,|$)`);
+        return memberAmount.test(change.from || '') || memberAmount.test(change.to || '');
+      });
+    }
+
+    function renderHistoryPageEvents(events, member) {
+      const filtered = member
+        ? events.filter(event => historyEntryInvolvesMember(event.entry, event.expense, member))
+        : events;
+      if (!filtered.length) {
+        return `<div class="text-sm text-slate-400 py-8 text-center">${t('historyPageEmpty')}</div>`;
+      }
+
+      const labels = { created: 'histCreated', edited: 'histEdited', deleted: 'histDeleted' };
+      return filtered.map(({ entry, expense }) => {
+        const when = formatTimestamp(tsMillis(entry.at));
+        const title = entry.snapshot?.title || expense.title || t('settlementPaymentTitle');
+        const changes = (entry.changes || []).map(change => `
+          <div class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            ${escapeHtml(t('histField_' + change.field))}:
+            <span class="line-through opacity-70">${escapeHtml(change.from || '—')}</span>
+            → <strong>${escapeHtml(change.to || '—')}</strong>
+          </div>`).join('');
+        return `
+          <article class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70">
+            <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-1">
+              <div class="min-w-0">
+                <div class="font-semibold text-sm truncate">${escapeHtml(title)}</div>
+                <div class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  <strong>${escapeHtml(entry.actor || '—')}</strong>
+                  ${t(labels[entry.action] || 'histEdited')}
+                </div>
+              </div>
+              <span class="text-xs text-slate-400 shrink-0">${escapeHtml(when)}</span>
+            </div>
+            ${changes}
+          </article>`;
+      }).join('');
+    }
+
+    async function openHistoryPage(member = null) {
+      if (!currentRoom) return;
+      const roomCode = currentRoom.code;
+      const expenses = [...(currentRoom.expenses || []), ...(currentRoom.deletedExpenses || [])];
+      const requestId = ++historyPageRequest;
+      document.getElementById('groupView').classList.add('hidden');
+      document.getElementById('historyView').classList.remove('hidden');
+      document.getElementById('historyPageTitle').textContent = member
+        ? t('memberHistoryTitle', { member })
+        : t('groupHistoryTitle');
+      const content = document.getElementById('historyPageContent');
+      content.innerHTML = `<div class="text-sm text-slate-400 py-8 text-center">${t('historyPageLoading')}</div>`;
+
+      if (!(cloudReady && db)) {
+        content.innerHTML = `<div class="text-sm text-slate-400 py-8 text-center">${t('historyOffline')}</div>`;
+        return;
+      }
+
+      try {
+        const uniqueExpenses = Array.from(new Map(expenses.map(expense => [expense.id, expense])).values());
+        const events = [];
+        for (let i = 0; i < uniqueExpenses.length; i += 10) {
+          const batch = uniqueExpenses.slice(i, i + 10);
+          const snapshots = await Promise.all(batch.map(expense =>
+            getDocs(collection(db, 'splitmate_rooms', roomCode, 'history', expense.id, 'entries'))
+          ));
+          batch.forEach((expense, index) => {
+            snapshots[index].forEach(snapshot => {
+              events.push({ expense, entry: { id: snapshot.id, ...snapshot.data() } });
+            });
+          });
+          if (requestId !== historyPageRequest) return;
+        }
+        events.sort((a, b) => tsMillis(b.entry.at) - tsMillis(a.entry.at));
+        if (requestId === historyPageRequest) {
+          content.innerHTML = renderHistoryPageEvents(events, member);
+        }
+      } catch (err) {
+        console.error("Could not load group history:", err);
+        if (requestId === historyPageRequest) {
+          content.innerHTML = `<div class="text-sm text-rose-500 py-8 text-center">${t('historyPageError')}</div>`;
+        }
+      }
+    }
+
+    window.openGroupHistory = function() {
+      openHistoryPage();
+    };
+
+    window.closeHistoryPage = function() {
+      historyPageRequest++;
+      document.getElementById('historyView').classList.add('hidden');
+      document.getElementById('groupView').classList.remove('hidden');
+    };
+
     async function loadRoomByCode(code, { withExpenses = true } = {}) {
       const cleanCode = code.trim().toUpperCase();
       if (cloudReady && db) {
@@ -2583,6 +2951,7 @@
           code: currentRoom.code,
           name: currentRoom.name,
           currency: currentRoom.currency,
+          currencyMode: currentRoom.currencyMode === 'separate' ? 'separate' : 'base',
           createdBy: currentRoom.createdBy || null,
           managers: normalizeManagers(currentRoom),
           members: currentRoom.members || [],
@@ -2671,25 +3040,29 @@
       const today = new Date().toISOString().slice(0, 10);
       const rows = [[
         'type', 'format', 'group_name', 'group_currency', 'group_members',
-        'date', 'description', 'amount', 'paid_by', 'split_member', 'split_amount'
+        'currency_mode', 'date', 'description', 'amount', 'paid_by', 'split_member',
+        'split_amount', 'settlement_currency'
       ], [
-        'group', 'splitmate-settlement-v1', currentRoom.name, currentRoom.currency,
-        JSON.stringify(currentRoom.members || []), '', '', '', '', '', ''
+        'group', 'splitmate-settlement-v2', currentRoom.name, currentRoom.currency,
+        JSON.stringify(currentRoom.members || []), currentRoom.currencyMode === 'separate' ? 'separate' : 'base',
+        '', '', '', '', '', '', ''
       ]];
 
-      settlements.forEach(({ from, to, amount }) => {
+      settlements.forEach(({ from, to, amount, currency }) => {
         rows.push([
           'expense',
-          'splitmate-settlement-v1',
+          'splitmate-settlement-v2',
+          '',
           '',
           '',
           '',
           today,
-          `Vyrovnání: ${from} → ${to}`,
+          t('settlementCsvTitle', { payer: to, member: from }),
           amount.toFixed(2),
           to,
           from,
-          amount.toFixed(2)
+          amount.toFixed(2),
+          currency
         ]);
       });
 
@@ -2736,17 +3109,28 @@
 
     function parseSettlementCsv(text) {
       const rows = parseCsv(text.replace(/^\uFEFF/, ''));
-      const header = [
+      const v1Header = [
         'type', 'format', 'group_name', 'group_currency', 'group_members',
         'date', 'description', 'amount', 'paid_by', 'split_member', 'split_amount'
       ];
+      const v2Header = [
+        'type', 'format', 'group_name', 'group_currency', 'group_members', 'currency_mode',
+        'date', 'description', 'amount', 'paid_by', 'split_member', 'split_amount', 'settlement_currency'
+      ];
+      const isV2 = rows.length > 0 && rows[0].length === v2Header.length
+        && v2Header.every((column, i) => rows[0][i] === column);
+      const header = isV2 ? v2Header : v1Header;
       if (!rows.length || header.some((column, i) => rows[0][i] !== column) || rows[0].length !== header.length) {
         throw new Error('Unsupported settlement CSV columns');
       }
 
       const metadata = rows.slice(1).find(row => row[0] === 'group');
-      if (!metadata || metadata[1] !== 'splitmate-settlement-v1' || !metadata[2] || !metadata[3]) {
+      const expectedFormat = isV2 ? 'splitmate-settlement-v2' : 'splitmate-settlement-v1';
+      if (!metadata || metadata[1] !== expectedFormat || !metadata[2] || !metadata[3]) {
         throw new Error('Missing settlement group metadata');
+      }
+      if (isV2 && !['base', 'separate'].includes(metadata[5])) {
+        throw new Error('Invalid settlement currency mode');
       }
       const members = JSON.parse(metadata[4]);
       if (!Array.isArray(members) || members.length < 2
@@ -2755,40 +3139,46 @@
         throw new Error('Invalid settlement group members');
       }
       const expenses = rows.slice(1).filter(row => row[0] === 'expense').map((row, index) => {
-        if (row.length !== header.length || row[1] !== 'splitmate-settlement-v1') {
+        if (row.length !== header.length || row[1] !== expectedFormat) {
           throw new Error('Invalid settlement expense row');
         }
-        const amount = Number(row[7]);
-        const splitAmount = Number(row[10]);
-        const date = row[5];
-        const paidBy = row[8].trim();
-        const splitMember = row[9].trim();
+        const date = row[isV2 ? 6 : 5];
+        const description = row[isV2 ? 7 : 6];
+        const amount = Number(row[isV2 ? 8 : 7]);
+        const paidBy = row[isV2 ? 9 : 8].trim();
+        const splitMember = row[isV2 ? 10 : 9].trim();
+        const splitAmount = Number(row[isV2 ? 11 : 10]);
+        const expenseCurrency = isV2 ? row[12] : metadata[3];
         if (!Number.isFinite(amount) || amount <= 0 || !Number.isFinite(splitAmount)
           || Math.round(amount * 100) !== Math.round(splitAmount * 100)
           || !/^\d{4}-\d{2}-\d{2}$/.test(date)
-          || !row[6] || !members.includes(paidBy) || !members.includes(splitMember)
+          || !description || !Object.prototype.hasOwnProperty.call(CURRENCY_META, expenseCurrency)
+          || !members.includes(paidBy) || !members.includes(splitMember)
           || paidBy === splitMember) {
           throw new Error('Invalid settlement expense data');
         }
         const now = Date.now() + index;
+        const rate = expenseCurrency === metadata[3] ? 1 : getFallbackRate(expenseCurrency, metadata[3]);
+        const baseAmount = Math.round(amount * rate * 100) / 100;
+        const baseSplit = Math.round(splitAmount * rate * 100) / 100;
         return {
           id: `exp_${now}_${Math.random().toString(36).slice(2, 7)}`,
-          title: row[6],
-          amount: Math.round(amount * 100) / 100,
+          title: description,
+          amount: baseAmount,
           originalAmount: Math.round(amount * 100) / 100,
-          originalCurrency: metadata[3],
-          exchangeRate: 1,
+          originalCurrency: expenseCurrency,
+          exchangeRate: rate,
           date,
           paidBy,
-          category: 'Other',
+          category: 'Settlement',
           splitMode: 'exact',
-          splits: { [splitMember]: Math.round(splitAmount * 100) / 100 },
+          splits: { [splitMember]: baseSplit },
           originalSplits: { [splitMember]: Math.round(splitAmount * 100) / 100 },
           createdBy: currentUser.username,
           createdAt: now,
           updatedBy: null,
           updatedAt: null,
-          isSettlement: false
+          isSettlement: true
         };
       });
 
@@ -2797,6 +3187,7 @@
         code: generateRoomCode(),
         name: metadata[2].trim(),
         currency: metadata[3],
+        currencyMode: isV2 && metadata[5] === 'separate' ? 'separate' : 'base',
         createdBy: actor,
         managers: [actor],
         members: members.map(member => member.trim()),
@@ -2872,6 +3263,7 @@
           code: cleanCode,
           name: groupData.name.trim() || "Imported Group",
           currency: groupData.currency || "Kč",
+          currencyMode: groupData.currencyMode === 'separate' ? 'separate' : 'base',
           createdBy: String(createdBy).trim().toLowerCase(),
           managers: Array.from(managersSet),
           members: groupData.members.map(m => String(m).trim()).filter(Boolean),
@@ -2951,6 +3343,7 @@
 
       const name = document.getElementById('newGroupName').value.trim();
       const currency = document.getElementById('newGroupCurrency').value;
+      const currencyMode = document.getElementById('newGroupCurrencyMode').value === 'separate' ? 'separate' : 'base';
       const code = generateRoomCode();
       const creatorUsername = currentUser.username.trim().toLowerCase();
 
@@ -2958,6 +3351,7 @@
         code,
         name,
         currency,
+        currencyMode,
         createdBy: creatorUsername,
         managers: [creatorUsername],
         members: [...draftMembers],
@@ -3017,6 +3411,8 @@
     };
 
     function openRoom(room) {
+      historyPageRequest++;
+      selectedMember = null;
       const { expenses, deletedExpenses, _legacy, ...meta } = room;
       const useLegacy = Boolean(_legacy) && cloudReady && db;
       roomMeta = { ...meta, managers: normalizeManagers(meta) };
@@ -3034,6 +3430,7 @@
       try { window.history.replaceState({}, '', `?room=${currentRoom.code}`); } catch (e) { /* e.g. file:// */ }
 
       document.getElementById('lobbyView').classList.add('hidden');
+      document.getElementById('historyView').classList.add('hidden');
       document.getElementById('groupView').classList.remove('hidden');
       document.getElementById('headerRoomBadge').classList.remove('hidden');
       document.getElementById('headerRoomBadge').classList.add('inline-flex');
@@ -3047,6 +3444,8 @@
       if (unsubscribeRoom) { unsubscribeRoom(); unsubscribeRoom = null; }
       if (unsubscribeMonths) { unsubscribeMonths(); unsubscribeMonths = null; }
       currentRoom = null;
+      historyPageRequest++;
+      selectedMember = null;
       roomMeta = null;
       monthsCache = {};
       legacyExpenses = null;
@@ -3054,6 +3453,7 @@
       Object.keys(historyCache).forEach(k => delete historyCache[k]);
       try { window.history.replaceState({}, '', window.location.pathname); } catch (e) { /* e.g. file:// */ }
       document.getElementById('groupView').classList.add('hidden');
+      document.getElementById('historyView').classList.add('hidden');
       document.getElementById('lobbyView').classList.remove('hidden');
       document.getElementById('headerRoomBadge').classList.add('hidden');
       document.getElementById('headerRoomBadge').classList.remove('inline-flex');
@@ -3100,24 +3500,56 @@
     };
 
     // --- Expense & Settlement Calculations ---
-    function computeBalancesAndDebts(room) {
-      const balances = {};
-      room.members.forEach(m => balances[m] = 0);
+    function expenseValuesForBalance(expense, room) {
+      if (room.currencyMode === 'separate') {
+        return {
+          currency: expense.originalCurrency || room.currency,
+          amount: Number(expense.originalAmount ?? expense.amount ?? 0),
+          splits: (expense.originalSplits && Object.keys(expense.originalSplits).length)
+            ? expense.originalSplits
+            : (expense.splits || {})
+        };
+      }
+      return {
+        currency: room.currency,
+        amount: Number(expense.amount || 0),
+        splits: expense.splits || {}
+      };
+    }
 
-      let totalSpend = 0;
+    function formatCurrencyAmounts(amounts, includeZeros = false) {
+      const entries = Object.entries(amounts || {})
+        .filter(([, amount]) => includeZeros || Math.abs(Number(amount || 0)) > 0.009)
+        .sort(([currencyA], [currencyB]) => currencyA.localeCompare(currencyB));
+      return entries.map(([currency, amount]) => formatMoney(amount, currency)).join(' · ');
+    }
+
+    function formatCurrencyTotals(amounts, fallbackCurrency) {
+      return formatCurrencyAmounts(amounts) || formatMoney(0, fallbackCurrency);
+    }
+
+    function computeBalancesAndDebts(room) {
+      const balancesByCurrency = {};
+      const totalSpendByCurrency = {};
       let regularExpenseCount = 0;
 
       (room.expenses || []).forEach(exp => {
-        const amt = Number(exp.amount || 0);
+        const values = expenseValuesForBalance(exp, room);
+        const currency = values.currency || room.currency;
+        const amt = Number(values.amount || 0);
+        const balances = balancesByCurrency[currency] || (balancesByCurrency[currency] = {});
+        room.members.forEach(member => {
+          if (balances[member] === undefined) balances[member] = 0;
+        });
         if (exp.isSettlement) {
           if (balances[exp.paidBy] !== undefined) balances[exp.paidBy] += amt;
-          const receiver = Object.keys(exp.splits || {})[0];
+          const receiver = Object.keys(values.splits)[0];
           if (receiver && balances[receiver] !== undefined) balances[receiver] -= amt;
         } else {
-          totalSpend += amt;
+          totalSpendByCurrency[currency] = (totalSpendByCurrency[currency] || 0) + amt;
           regularExpenseCount += 1;
           if (balances[exp.paidBy] !== undefined) balances[exp.paidBy] += amt;
-          Object.entries(exp.splits || {}).forEach(([member, share]) => {
+          Object.entries(values.splits).forEach(([member, share]) => {
             if (balances[member] !== undefined) {
               balances[member] -= Number(share || 0);
             }
@@ -3125,65 +3557,73 @@
         }
       });
 
-      const debtors = [];
-      const creditors = [];
-      Object.entries(balances).forEach(([member, bal]) => {
-        const rounded = Math.round(bal * 100) / 100;
-        if (rounded < -0.009) debtors.push({ member, amount: -rounded });
-        else if (rounded > 0.009) creditors.push({ member, amount: rounded });
+      const settlements = [];
+      Object.entries(balancesByCurrency).forEach(([currency, balances]) => {
+        const debtors = [];
+        const creditors = [];
+        Object.entries(balances).forEach(([member, bal]) => {
+          const rounded = Math.round(bal * 100) / 100;
+          if (rounded < -0.009) debtors.push({ member, amount: -rounded });
+          else if (rounded > 0.009) creditors.push({ member, amount: rounded });
+        });
+
+        debtors.sort((a, b) => b.amount - a.amount);
+        creditors.sort((a, b) => b.amount - a.amount);
+
+        let i = 0, j = 0;
+        while (i < debtors.length && j < creditors.length) {
+          const transfer = Math.min(debtors[i].amount, creditors[j].amount);
+          if (transfer > 0.009) {
+            settlements.push({
+              from: debtors[i].member,
+              to: creditors[j].member,
+              amount: Math.round(transfer * 100) / 100,
+              currency
+            });
+          }
+          debtors[i].amount -= transfer;
+          creditors[j].amount -= transfer;
+          if (debtors[i].amount < 0.01) i++;
+          if (creditors[j].amount < 0.01) j++;
+        }
       });
 
-      debtors.sort((a, b) => b.amount - a.amount);
-      creditors.sort((a, b) => b.amount - a.amount);
-
-      const settlements = [];
-      let i = 0, j = 0;
-      while (i < debtors.length && j < creditors.length) {
-        const transfer = Math.min(debtors[i].amount, creditors[j].amount);
-        if (transfer > 0.009) {
-          settlements.push({
-            from: debtors[i].member,
-            to: creditors[j].member,
-            amount: Math.round(transfer * 100) / 100
-          });
-        }
-        debtors[i].amount -= transfer;
-        creditors[j].amount -= transfer;
-        if (debtors[i].amount < 0.01) i++;
-        if (creditors[j].amount < 0.01) j++;
-      }
-
-      return { balances, settlements, totalSpend, regularExpenseCount };
+      const balances = balancesByCurrency[room.currency] || Object.fromEntries(room.members.map(member => [member, 0]));
+      const totalSpend = totalSpendByCurrency[room.currency] || 0;
+      return { balances, balancesByCurrency, settlements, totalSpend, totalSpendByCurrency, regularExpenseCount };
     }
 
     window.openGroupStats = function() {
       if (!currentRoom) return;
       const activeExpenses = (currentRoom.expenses || []).filter(exp => !exp.deleted && !exp.isSettlement);
-      const { balances, totalSpend, regularExpenseCount } = computeBalancesAndDebts(currentRoom);
+      const { balancesByCurrency, totalSpendByCurrency, regularExpenseCount } = computeBalancesAndDebts(currentRoom);
+      document.getElementById('groupStatsTitle').textContent = t('groupStatsTitle');
       const categoryTotals = {};
       const memberPayments = {};
       activeExpenses.forEach(exp => {
-        const amount = Number(exp.amount || 0);
+        const values = expenseValuesForBalance(exp, currentRoom);
+        const amount = values.amount;
         const category = exp.category || 'Other';
-        categoryTotals[category] = (categoryTotals[category] || 0) + amount;
-        memberPayments[exp.paidBy] = (memberPayments[exp.paidBy] || 0) + amount;
+        const categoryAmounts = categoryTotals[category] || (categoryTotals[category] = {});
+        categoryAmounts[values.currency] = (categoryAmounts[values.currency] || 0) + amount;
+        const memberAmounts = memberPayments[exp.paidBy] || (memberPayments[exp.paidBy] = {});
+        memberAmounts[values.currency] = (memberAmounts[values.currency] || 0) + amount;
       });
 
       const dates = activeExpenses.map(exp => exp.date).filter(Boolean).sort();
       const dateRange = dates.length
         ? `${formatDisplayDate(dates[0])} – ${formatDisplayDate(dates[dates.length - 1])}`
         : t('statsNoDateRange');
-      const categories = Object.entries(categoryTotals).sort((a, b) => b[1] - a[1]);
-      const maxCategorySpend = Math.max(0, ...categories.map(([, amount]) => amount));
+      const categories = Object.entries(categoryTotals).sort(([categoryA], [categoryB]) => categoryA.localeCompare(categoryB));
       const payments = currentRoom.members
-        .map(member => [member, memberPayments[member] || 0])
-        .sort((a, b) => b[1] - a[1]);
+        .map(member => [member, memberPayments[member] || {}])
+        .sort(([memberA], [memberB]) => memberA.localeCompare(memberB));
 
       document.getElementById('groupStatsContent').innerHTML = `
         <div class="grid grid-cols-2 gap-3">
           <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70">
-            <div class="text-xs text-slate-500">${t('statsTotalSpend')}</div>
-            <div class="font-extrabold mt-1">${formatMoney(totalSpend, currentRoom.currency)}</div>
+            <div class="text-xs text-slate-500">${t('totalSpendByCurrencyLabel')}</div>
+            <div class="font-extrabold mt-1">${escapeHtml(formatCurrencyTotals(totalSpendByCurrency, currentRoom.currency))}</div>
           </div>
           <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70">
             <div class="text-xs text-slate-500">${t('statsExpenseCount')}</div>
@@ -3200,10 +3640,7 @@
             <div>
               <div class="flex justify-between gap-3 text-xs mb-1">
                 <span>${escapeHtml(getCategoryLabel(category))}</span>
-                <span class="font-semibold">${formatMoney(amount, currentRoom.currency)}</span>
-              </div>
-              <div class="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                <div class="h-full rounded-full bg-indigo-500" style="width:${maxCategorySpend ? amount / maxCategorySpend * 100 : 0}%"></div>
+                <span class="font-semibold">${escapeHtml(formatCurrencyAmounts(amount) || formatMoney(0, currentRoom.currency))}</span>
               </div>
             </div>
           `).join('')}</div>` : `<div class="text-sm text-slate-400">${t('statsNoData')}</div>`}
@@ -3213,21 +3650,23 @@
           <div class="space-y-2">${payments.map(([member, amount]) => `
             <div class="flex justify-between gap-3 text-sm">
               <span>${escapeHtml(member)}</span>
-              <span class="font-semibold">${formatMoney(amount, currentRoom.currency)}</span>
+              <span class="font-semibold">${escapeHtml(formatCurrencyAmounts(amount) || formatMoney(0, currentRoom.currency))}</span>
             </div>
           `).join('')}</div>
         </div>
         <div>
-          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">${t('statsMemberBalances')}</div>
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">${t('balancesByCurrencyLabel')}</div>
           <div class="space-y-2">${currentRoom.members.map(member => {
-            const balance = Math.round((balances[member] || 0) * 100) / 100;
-            const label = balance > 0.009
-              ? `${t('getsBackLabel')} ${formatMoney(balance, currentRoom.currency)}`
-              : balance < -0.009
-                ? `${t('owesLabel')} ${formatMoney(Math.abs(balance), currentRoom.currency)}`
-                : t('settledLabel');
+            const memberBalances = Object.entries(balancesByCurrency).flatMap(([currency, balances]) => {
+              const balance = Math.round((balances[member] || 0) * 100) / 100;
+              if (Math.abs(balance) <= 0.009) return [];
+              const label = balance > 0
+                ? `${t('getsBackLabel')} ${formatMoney(balance, currency)}`
+                : `${t('owesLabel')} ${formatMoney(Math.abs(balance), currency)}`;
+              return [label];
+            });
             return `<div class="flex justify-between gap-3 text-sm">
-              <span>${escapeHtml(member)}</span><span class="font-semibold">${label}</span>
+              <span>${escapeHtml(member)}</span><span class="font-semibold text-right">${memberBalances.length ? memberBalances.join(' · ') : t('settledLabel')}</span>
             </div>`;
           }).join('')}</div>
         </div>
@@ -3237,6 +3676,88 @@
 
     window.closeGroupStats = function() {
       document.getElementById('groupStatsModal').classList.add('hidden');
+    };
+
+    let selectedMember = null;
+
+    window.openMemberActions = function(member) {
+      if (!currentRoom || !currentRoom.members.includes(member)) return;
+      selectedMember = member;
+      document.getElementById('memberActionsTitle').textContent = t('memberActionsTitle', { member });
+      document.getElementById('memberActionsModal').classList.remove('hidden');
+    };
+
+    window.closeMemberActions = function() {
+      document.getElementById('memberActionsModal').classList.add('hidden');
+    };
+
+    window.showMemberStats = function() {
+      if (!currentRoom || !selectedMember) return;
+      const member = selectedMember;
+      const activeExpenses = (currentRoom.expenses || []).filter(expense => !expense.deleted && !expense.isSettlement);
+      const { balancesByCurrency } = computeBalancesAndDebts(currentRoom);
+      const memberExpenses = activeExpenses.filter(expense => expenseInvolvesMember(expense, member));
+      const paid = {};
+      const share = {};
+      const categoryTotals = {};
+      memberExpenses.forEach(expense => {
+        const values = expenseValuesForBalance(expense, currentRoom);
+        const paidAmount = expense.paidBy === member ? values.amount : 0;
+        const shareAmount = Number(values.splits[member] || 0);
+        paid[values.currency] = (paid[values.currency] || 0) + paidAmount;
+        share[values.currency] = (share[values.currency] || 0) + shareAmount;
+        const categoryAmounts = categoryTotals[expense.category || 'Other']
+          || (categoryTotals[expense.category || 'Other'] = {});
+        categoryAmounts[values.currency] = (categoryAmounts[values.currency] || 0) + shareAmount;
+      });
+      const balanceLabels = Object.entries(balancesByCurrency).flatMap(([currency, balances]) => {
+        const balance = Math.round((balances[member] || 0) * 100) / 100;
+        if (Math.abs(balance) <= 0.009) return [];
+        return [balance > 0
+          ? `${t('getsBackLabel')} ${formatMoney(balance, currency)}`
+          : `${t('owesLabel')} ${formatMoney(Math.abs(balance), currency)}`];
+      });
+
+      document.getElementById('memberActionsModal').classList.add('hidden');
+      document.getElementById('groupStatsTitle').textContent = t('memberStatsTitle', { member });
+      document.getElementById('groupStatsContent').innerHTML = `
+        <div class="grid grid-cols-2 gap-3">
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70">
+            <div class="text-xs text-slate-500">${t('memberPaidTotal')}</div>
+            <div class="font-extrabold mt-1">${escapeHtml(formatCurrencyTotals(paid, currentRoom.currency))}</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70">
+            <div class="text-xs text-slate-500">${t('memberShareTotal')}</div>
+            <div class="font-extrabold mt-1">${escapeHtml(formatCurrencyTotals(share, currentRoom.currency))}</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70">
+            <div class="text-xs text-slate-500">${t('memberExpenseCount')}</div>
+            <div class="font-extrabold mt-1">${memberExpenses.length}</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70">
+            <div class="text-xs text-slate-500">${t('memberCurrentBalance')}</div>
+            <div class="font-extrabold mt-1">${balanceLabels.length ? balanceLabels.join(' · ') : t('settledLabel')}</div>
+          </div>
+        </div>
+        <div>
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">${t('statsCategories')}</div>
+          ${Object.keys(categoryTotals).length ? `<div class="space-y-2">${Object.entries(categoryTotals)
+            .map(([category, amounts]) => `
+              <div class="flex justify-between gap-3 text-sm">
+                <span>${escapeHtml(getCategoryLabel(category))}</span>
+                <span class="font-semibold text-right">${escapeHtml(formatCurrencyAmounts(amounts) || formatMoney(0, currentRoom.currency))}</span>
+              </div>
+            `).join('')}</div>` : `<div class="text-sm text-slate-400">${t('statsNoData')}</div>`}
+        </div>
+      `;
+      document.getElementById('groupStatsModal').classList.remove('hidden');
+    };
+
+    window.openMemberHistory = function() {
+      if (!selectedMember) return;
+      const member = selectedMember;
+      closeMemberActions();
+      openHistoryPage(member);
     };
 
     // --- Render Active Group Dashboard ---
@@ -3282,24 +3803,31 @@
 
       document.getElementById('groupTitle').textContent = currentRoom.name;
       document.getElementById('groupCurrencyBadge').textContent = `${curr} (${getCurrencyCode(curr)})`;
+      document.getElementById('groupCurrencyModeBadge').textContent = currentRoom.currencyMode === 'separate'
+        ? t('currencyModeSeparateBadge')
+        : t('currencyModeBaseBadge', { currency: getCurrencyCode(curr) });
 
       document.getElementById('groupMembersBar').innerHTML = currentRoom.members.map(m => {
         const isMgrMember = managers.includes(m.trim().toLowerCase());
         return `
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300">
+          <button type="button" onclick="openMemberActions(${jsArg(m)})" title="${t('memberActionsTitle', { member: escapeHtml(m) })}"
+            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-100 dark:bg-slate-800 dark:hover:bg-indigo-950 text-xs font-medium text-slate-700 dark:text-slate-300 transition">
             <span class="w-4 h-4 rounded-full bg-indigo-500/20 text-indigo-600 dark:text-indigo-300 text-[10px] font-bold flex items-center justify-center">${escapeHtml(m.charAt(0).toUpperCase())}</span>
             ${escapeHtml(m)}
             ${isMgrMember ? `<span title="${t('roleManagerBadge')}" class="text-[10px] text-violet-600 dark:text-violet-400">🛡️</span>` : ''}
-          </span>
+          </button>
         `;
       }).join('');
 
-      const { balances, settlements, totalSpend, regularExpenseCount } = computeBalancesAndDebts(currentRoom);
+      const { balancesByCurrency, settlements, totalSpendByCurrency, regularExpenseCount } = computeBalancesAndDebts(currentRoom);
 
-      document.getElementById('metricTotalSpend').textContent = formatMoney(totalSpend, curr);
+      document.getElementById('metricTotalSpend').textContent = formatCurrencyTotals(totalSpendByCurrency, curr);
       document.getElementById('metricExpenseCount').textContent = t('expensesLoggedCount', { n: regularExpenseCount });
-      const avg = currentRoom.members.length ? totalSpend / currentRoom.members.length : 0;
-      document.getElementById('metricAvgPerson').textContent = formatMoney(avg, curr);
+      const averageByCurrency = {};
+      Object.entries(totalSpendByCurrency).forEach(([currency, amount]) => {
+        averageByCurrency[currency] = currentRoom.members.length ? amount / currentRoom.members.length : 0;
+      });
+      document.getElementById('metricAvgPerson').textContent = formatCurrencyTotals(averageByCurrency, curr);
       document.getElementById('metricMemberCount').textContent = t('acrossMembersCount', { n: currentRoom.members.length });
 
       const settlementsEl = document.getElementById('settlementsList');
@@ -3317,10 +3845,10 @@
               <span class="font-bold text-slate-900 dark:text-white">${escapeHtml(s.from)}</span>
               <span class="text-slate-400 mx-1">${t('paysLabel')}</span>
               <span class="font-bold text-slate-900 dark:text-white">${escapeHtml(s.to)}</span>
-              <div class="text-xs font-extrabold text-indigo-600 dark:text-indigo-400 mt-0.5">${formatMoney(s.amount, curr)}</div>
+              <div class="text-xs font-extrabold text-indigo-600 dark:text-indigo-400 mt-0.5">${formatMoney(s.amount, s.currency)}</div>
             </div>
             ${isSignedIn ? `
-              <button onclick="recordSettlement(${jsArg(s.from)}, ${jsArg(s.to)}, ${s.amount})"
+              <button onclick="openSettlementModal(${jsArg(s.from)}, ${jsArg(s.to)}, ${s.amount}, ${jsArg(s.currency)})"
                 class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition shrink-0">
                 ${t('settleUpBtn')}
               </button>
@@ -3331,20 +3859,18 @@
 
       const balancesEl = document.getElementById('memberBalancesList');
       balancesEl.innerHTML = currentRoom.members.map(m => {
-        const bal = Math.round((balances[m] || 0) * 100) / 100;
-        let badgeClass = "text-slate-500 bg-slate-100 dark:bg-slate-800";
-        let label = t('settledLabel');
-        if (bal > 0.009) {
-          badgeClass = "text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/80";
-          label = `${t('getsBackLabel')} ${formatMoney(bal, curr)}`;
-        } else if (bal < -0.009) {
-          badgeClass = "text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/80";
-          label = `${t('owesLabel')} ${formatMoney(Math.abs(bal), curr)}`;
-        }
+        const memberBalances = Object.entries(balancesByCurrency).flatMap(([currency, currencyBalances]) => {
+          const balance = Math.round((currencyBalances[m] || 0) * 100) / 100;
+          if (Math.abs(balance) <= 0.009) return [];
+          const positive = balance > 0;
+          return [`<span class="px-2.5 py-1 rounded-lg text-xs font-bold ${positive
+            ? 'text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/80'
+            : 'text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/80'}">${positive ? t('getsBackLabel') : t('owesLabel')} ${formatMoney(Math.abs(balance), currency)}</span>`];
+        });
         return `
           <div class="flex items-center justify-between text-sm">
             <span class="font-medium text-slate-700 dark:text-slate-300">${escapeHtml(m)}</span>
-            <span class="px-2.5 py-1 rounded-lg text-xs font-bold ${badgeClass}">${label}</span>
+            <span class="flex flex-wrap justify-end gap-1">${memberBalances.length ? memberBalances.join('') : `<span class="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-500 bg-slate-100 dark:bg-slate-800">${t('settledLabel')}</span>`}</span>
           </div>
         `;
       }).join('');
@@ -3372,12 +3898,18 @@
       feedEl.innerHTML = expenses.map(exp => {
         const icon = CATEGORY_ICONS[exp.category] || '🧾';
         const isSettle = exp.isSettlement;
+        const displayValues = expenseValuesForBalance(exp, currentRoom);
         const splitMembers = Object.keys(exp.splits || {});
         const receiver = splitMembers[0] || '';
-        const hasForeignCurrency = exp.originalCurrency && exp.originalCurrency !== curr && exp.originalAmount;
+        const separateCurrency = currentRoom.currencyMode === 'separate'
+          && displayValues.currency !== curr;
+        const hasForeignCurrency = currentRoom.currencyMode !== 'separate'
+          && exp.originalCurrency && exp.originalCurrency !== curr && exp.originalAmount;
         const foreignSubtitle = hasForeignCurrency
           ? `<div class="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 mt-0.5">${formatMoney(exp.originalAmount, exp.originalCurrency)} @ ${exp.exchangeRate}</div>`
-          : '';
+          : separateCurrency
+            ? `<div class="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 mt-0.5">${t('separateCurrencyLabel')}</div>`
+            : '';
 
         const creatorName = exp.createdBy || exp.addedBy || '';
         const createdTimeStr = formatTimestamp(exp.createdAt);
@@ -3412,7 +3944,7 @@
               </div>
               <div class="min-w-0">
                 <div class="font-bold text-sm text-slate-900 dark:text-white truncate">
-                  ${isSettle ? t('settlementPaymentTitle') : escapeHtml(exp.title)}
+                  ${escapeHtml(exp.title || (isSettle ? t('settlementPaymentTitle') : ''))}
                 </div>
                 <div class="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
                   ${isSettle
@@ -3431,7 +3963,7 @@
             <div class="flex items-center gap-3 shrink-0">
               <div class="text-right">
                 <div class="font-extrabold text-sm ${isSettle ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-900 dark:text-white'}">
-                  ${formatMoney(exp.amount, curr)}
+                  ${formatMoney(displayValues.amount, displayValues.currency)}
                 </div>
                 ${foreignSubtitle}
                 <div class="text-[11px] text-slate-400">${escapeHtml(getCategoryLabel(exp.category))}</div>
@@ -3479,9 +4011,11 @@
       const fxBox = document.getElementById('fxRateBox');
       const rateInput = document.getElementById('expExchangeRate');
       const statusEl = document.getElementById('fxRateStatus');
+      const modeNote = document.getElementById('fxCurrencyModeNote');
 
       if (expCurr === groupCurr) {
         fxBox.classList.add('hidden');
+        modeNote.classList.add('hidden');
         rateInput.value = '1';
         updateConversionPreview();
         renderSplitDetails();
@@ -3489,6 +4023,8 @@
       }
 
       fxBox.classList.remove('hidden');
+      modeNote.textContent = t('currencyModeRateNote');
+      modeNote.classList.toggle('hidden', currentRoom.currencyMode !== 'separate');
       document.getElementById('fxRateTitle').textContent = t('exchangeRateTitle');
       document.getElementById('fxUnitPrefix').textContent = `1 ${getCurrencyCode(expCurr)} =`;
       document.getElementById('fxUnitSuffix').textContent = getCurrencyCode(groupCurr);
@@ -3836,33 +4372,170 @@
       renderDashboard();
     };
 
-    window.recordSettlement = async function(from, to, amount) {
-      if (!requireSignedIn()) return;
+    let pendingSettlement = null;
+
+    window.openSettlementModal = async function(from, to, amount, currency) {
+      if (!requireSignedIn() || !currentRoom) return;
+      const currentSettlements = computeBalancesAndDebts(currentRoom).settlements;
+      const currencies = currentRoom.currencyMode === 'separate'
+        ? Array.from(new Set(currentSettlements
+          .filter(settlement => settlement.from === from && settlement.to === to)
+          .map(settlement => settlement.currency)))
+        : Object.keys(CURRENCY_META);
+      if (!currencies.includes(currency)) currencies.unshift(currency);
+      pendingSettlement = { from, to, baseCap: amount, maxAmount: amount, rate: 1 };
+      document.getElementById('settlementFrom').textContent = from;
+      document.getElementById('settlementTo').textContent = to;
+      document.getElementById('settlementTitle').value = t('settlementDefaultTitle', { from, to });
+      const currencySelect = document.getElementById('settlementCurrency');
+      currencySelect.innerHTML = currencies.map(item =>
+        `<option value="${escapeHtml(item)}">${escapeHtml(item)} (${escapeHtml(getCurrencyCode(item))})</option>`
+      ).join('');
+      currencySelect.value = currency;
+      document.getElementById('settlementAmount').value = amount.toFixed(2);
+      document.getElementById('settlementModal').classList.remove('hidden');
+      await handleSettlementCurrencyChange();
+    };
+
+    window.closeSettlementModal = function() {
+      pendingSettlement = null;
+      document.getElementById('settlementModal').classList.add('hidden');
+    };
+
+    window.handleSettlementCurrencyChange = async function() {
+      if (!pendingSettlement || !currentRoom) return;
+      const state = pendingSettlement;
+      const currency = document.getElementById('settlementCurrency').value;
+      const requestId = state.rateRequest = (state.rateRequest || 0) + 1;
+      const saveButton = document.getElementById('settlementSaveBtn');
+      saveButton.disabled = true;
+      const currencyMode = currentRoom.currencyMode === 'separate' ? 'separate' : 'base';
+      let nativeDebt = state.baseCap;
+      if (currencyMode === 'separate') {
+        const transfer = computeBalancesAndDebts(currentRoom).settlements.find(settlement =>
+          settlement.from === state.from && settlement.to === state.to && settlement.currency === currency
+        );
+        if (!transfer) {
+          state.maxAmount = 0;
+          document.getElementById('settlementAmount').value = '';
+          document.getElementById('settlementMaxHint').textContent = t('settlementCurrencyUnavailable');
+          return;
+        }
+        nativeDebt = transfer.amount;
+      }
+
+      const rateResult = currency === currentRoom.currency
+        ? { rate: 1, source: 'same' }
+        : await fetchExchangeRate(currency, currentRoom.currency);
+      if (!pendingSettlement || pendingSettlement !== state || state.rateRequest !== requestId) return;
+      saveButton.disabled = false;
+      state.rate = rateResult.rate;
+      state.maxAmount = currencyMode === 'separate'
+        ? nativeDebt
+        : Math.floor((nativeDebt / rateResult.rate + 1e-8) * 100) / 100;
+
+      const fxBox = document.getElementById('settlementFxBox');
+      const showRate = currency !== currentRoom.currency && currencyMode === 'base';
+      fxBox.classList.toggle('hidden', !showRate);
+      if (showRate) {
+        document.getElementById('settlementFxLabel').textContent = t('settlementFxRateLabel');
+        document.getElementById('settlementFxStatus').textContent = rateResult.source === 'live'
+          ? t('settlementFxLive')
+          : t('settlementFxFallback');
+        document.getElementById('settlementFxFrom').textContent = `1 ${getCurrencyCode(currency)} =`;
+        document.getElementById('settlementExchangeRate').value = rateResult.rate;
+        document.getElementById('settlementFxTo').textContent = getCurrencyCode(currentRoom.currency);
+      }
+      document.getElementById('settlementAmount').value = state.maxAmount.toFixed(2);
+      updateSettlementAmountLimit();
+    };
+
+    window.updateSettlementAmountLimit = function() {
+      if (!pendingSettlement) return;
+      const currency = document.getElementById('settlementCurrency').value;
+      const rateInput = document.getElementById('settlementExchangeRate');
+      const rate = currency === currentRoom.currency || currentRoom.currencyMode === 'separate'
+        ? pendingSettlement.rate
+        : Number(rateInput.value);
+      if (!Number.isFinite(rate) || rate <= 0) return;
+      if (currentRoom.currencyMode !== 'separate') {
+        pendingSettlement.rate = rate;
+        pendingSettlement.maxAmount = Math.floor((pendingSettlement.baseCap / rate + 1e-8) * 100) / 100;
+      }
+      const cap = pendingSettlement.maxAmount;
+      document.getElementById('settlementAmount').max = cap.toFixed(2);
+      document.getElementById('settlementMaxHint').textContent = t('settlementMaxHint', {
+        amount: formatMoney(cap, currency)
+      });
+    };
+
+    window.saveSettlementPayment = async function(event) {
+      event.preventDefault();
+      if (!requireSignedIn() || !currentRoom || !pendingSettlement) return;
+      const state = pendingSettlement;
+      const from = state.from;
+      const to = state.to;
+      const currency = document.getElementById('settlementCurrency').value;
+      const amount = Math.round(Number(document.getElementById('settlementAmount').value) * 100) / 100;
+      const title = document.getElementById('settlementTitle').value.trim();
+      const rate = currency === currentRoom.currency || currentRoom.currencyMode === 'separate'
+        ? state.rate
+        : Number(document.getElementById('settlementExchangeRate').value);
+      const baseAmount = Math.round(amount * rate * 100) / 100;
+      if (!title || !Number.isFinite(amount) || amount <= 0 || !Number.isFinite(rate) || rate <= 0
+        || amount > state.maxAmount + 0.001
+        || (currentRoom.currencyMode !== 'separate' && baseAmount > state.baseCap + 0.001)) {
+        showToast(t('settlementAmountLimitError'), "⚠️");
+        return;
+      }
+
+      const currentTransfer = computeBalancesAndDebts(currentRoom).settlements.find(settlement =>
+        settlement.from === from && settlement.to === to
+        && (currentRoom.currencyMode !== 'separate' || settlement.currency === currency)
+      );
+      const accountedAmount = currentRoom.currencyMode === 'separate' ? amount : baseAmount;
+      if (!currentTransfer || accountedAmount > currentTransfer.amount + 0.001) {
+        showToast(t('settlementAmountLimitError'), "⚠️");
+        return;
+      }
+
       const nowMs = Date.now();
       const actor = currentUser ? currentUser.username : '';
       const settlementObj = {
-        id: `settle_${nowMs}`,
-        title: `Settlement: ${from} to ${to}`,
-        amount: Math.round(amount * 100) / 100,
-        originalAmount: Math.round(amount * 100) / 100,
-        originalCurrency: currentRoom.currency,
-        exchangeRate: 1,
+        id: `settle_${nowMs}_${Math.random().toString(36).slice(2, 6)}`,
+        title,
+        amount: baseAmount,
+        originalAmount: amount,
+        originalCurrency: currency,
+        exchangeRate: rate,
         date: new Date().toISOString().split('T')[0],
         paidBy: from,
         category: 'Settlement',
         splitMode: 'exact',
-        splits: { [to]: Math.round(amount * 100) / 100 },
-        originalSplits: { [to]: Math.round(amount * 100) / 100 },
+        splits: { [to]: baseAmount },
+        originalSplits: { [to]: amount },
         createdBy: actor,
         createdAt: nowMs,
         updatedBy: null,
         updatedAt: null,
         isSettlement: true
       };
-      const saved = await saveExpense(settlementObj);
+      const submit = event.submitter;
+      if (submit) submit.disabled = true;
+      let saved = false;
+      try {
+        saved = await saveExpense(settlementObj);
+      } finally {
+        if (submit) submit.disabled = false;
+      }
       if (!saved) return;
+      closeSettlementModal();
       renderDashboard();
-      showToast(t('toastSettlementRecorded', { from, to }), "🤝");
+      showToast(t('toastSettlementPartialRecorded', {
+        from,
+        to,
+        amount: formatMoney(amount, currency)
+      }), "🤝");
     };
 
     window.deleteExpense = async function(id) {

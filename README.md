@@ -8,9 +8,13 @@ SplitMate je webová aplikace pro sdílení skupinových výdajů a jejich jedno
 
 - Skupiny s vlastní měnou a seznamem členů.
 - Záznam výdajů včetně plátce, data, kategorie a rozdělení mezi členy; podporována je i cizí měna.
-- Přehled čistých zůstatků a návrh plateb, které skupinu vyrovnají.
+- Volba měnového režimu skupiny: přepočet do hlavní měny, nebo samostatné dluhy v jednotlivých měnách. Režim lze později změnit; dosavadní výdaje se přepočítají z původních částek.
+- Přehled čistých zůstatků a návrh plateb, které skupinu vyrovnají, po jednotlivých měnách, pokud je zapnut samostatný režim.
+- Zaznamenání částečné platby s vlastním popisem, částkou a měnou; částka je omezena aktuální výší navrženého dluhu.
 - Záznam historie změn jednotlivých výdajů a možnost zaznamenat provedenou platbu.
 - Statistiky skupiny: výdaje podle kategorie, částky zaplacené jednotlivými členy a aktuální bilance.
+- Historie akcí celé skupiny na samostatné stránce a osobní historie člena.
+- Statistiky člena: zaplacené částky, jeho podíly na výdajích, počet souvisejících výdajů, bilance a kategorie.
 - Export zálohy skupiny do JSON a export aktuálních výdajů do CSV.
 - Export CSV s navrženými platbami. Tento CSV soubor lze importovat jako novou skupinu; každá platba se založí jako výdaj s datem exportu.
 - Česká a anglická lokalizace a tmavý režim.
@@ -20,9 +24,10 @@ SplitMate je webová aplikace pro sdílení skupinových výdajů a jejich jedno
 1. Přihlaste se účtem SplitMate. Pokud účet nemáte, obraťte se na správce aplikace.
 2. Vytvořte skupinu, zadejte její název, měnu a alespoň dva členy.
 3. Sdílejte odkaz na skupinu. Ostatní si ji mohou prohlížet; přidávání a úpravy vyžadují přihlášení.
-4. Přes **Přidat výdaj** zadejte popis, částku, plátce a způsob rozdělení.
-5. V přehledu **Kdo komu dluží** najdete navržené platby. Po provedení platby ji můžete zaznamenat tlačítkem **Vyrovnat**.
-6. V horní části skupiny otevřete **Statistiky** nebo vyberte export. **Vyrovnání CSV** lze později importovat přes **Import** a tím vytvořit novou skupinu s navrženými platbami.
+4. Při vytváření skupiny zvolte, zda se výdaje mají přepočítávat na hlavní měnu, nebo zda se mají dluhy vést v každé měně zvlášť. Nastavení může později změnit správce skupiny v **Správě skupiny**.
+5. Přes **Přidat výdaj** zadejte popis, částku, plátce a způsob rozdělení.
+6. V přehledu **Kdo komu dluží** najdete navržené platby. Tlačítkem **Vyrovnat** otevřete formulář, kde zvolíte popis, částku a měnu platby; lze zaznamenat i částečné vyrovnání.
+7. V horní části skupiny otevřete **Statistiky**, **Historii** nebo vyberte export. Kliknutím na jméno člena v záhlaví zobrazíte nabídku jeho statistik a osobní historie. **Vyrovnání CSV** lze později importovat přes **Import** a tím vytvořit novou skupinu s navrženými platbami.
 
 ## English
 
@@ -32,9 +37,13 @@ SplitMate is a web app for sharing group expenses and settling balances. Groups 
 
 - Groups with a configurable currency and member list.
 - Expense records with payer, date, category, and member splits, including support for foreign currencies.
-- Net member balances and suggested transfers to settle the group.
+- A group currency mode: convert expenses to the main currency or track debts separately for each currency. Group managers can change the mode later; past expenses are recalculated from their original amounts.
+- Net member balances and suggested transfers, shown separately by currency when that mode is selected.
+- Partial settlement payments with a custom description, amount, and currency, capped at the current suggested debt.
 - Per-expense change history and the ability to record a completed settlement payment.
 - Group statistics for spending by category, amounts paid by each member, and current balances.
+- A dedicated group activity history page and a personal history for each member.
+- Member statistics for amounts paid, expense shares, related expense count, balance, and categories.
 - JSON group backups and CSV exports of current expenses.
 - A settlement CSV export that can be imported as a new group. Each suggested payment becomes an expense dated on the export date.
 - Czech and English localization and a dark theme.
@@ -44,6 +53,7 @@ SplitMate is a web app for sharing group expenses and settling balances. Groups 
 1. Sign in with a SplitMate account. Contact the app administrator if you need an account.
 2. Create a group with a name, currency, and at least two members.
 3. Share the group link. Other people can view the group; signing in is required to add or edit expenses.
-4. Select **Add Expense** to enter a description, amount, payer, and split.
-5. Check **Who Owes Whom** for suggested transfers. After making a transfer, record it with **Settle Up**.
-6. Open **Statistics** or choose an export from the group header. Use **Import** with a **Settlement CSV** to create a new group containing the suggested payments.
+4. When creating the group, choose whether to convert expenses to its main currency or track debts separately by currency. A group manager can change this later in **Manage Group**.
+5. Select **Add Expense** to enter a description, amount, payer, and split.
+6. Check **Who Owes Whom** for suggested transfers. **Settle Up** opens a form to choose a description, amount, and currency; partial payments are supported.
+7. Open **Statistics**, **History**, or choose an export from the group header. Click a member's name in the group header to view their statistics or personal history. Use **Import** with a **Settlement CSV** to create a new group containing the suggested payments.
