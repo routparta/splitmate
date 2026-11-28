@@ -1,0 +1,3557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SplitMate — Group Expenses & Settle Up</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              900: '#312e81',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    body { font-family: 'Inter', sans-serif; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200">
+
+  <!-- Hidden File Input for JSON Group Backup Import -->
+  <input type="file" id="importFileInput" accept=".json,application/json" class="hidden" onchange="handleImportFile(event)" />
+
+  <!-- Top Navbar -->
+  <header class="sticky top-0 z-30 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 cursor-pointer shrink-0" onclick="goHome()">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center text-white font-bold shadow-sm">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+        <div>
+          <span class="font-bold text-lg tracking-tight">SplitMate</span>
+          <span id="cloudStatusBadge" class="ml-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-300 border border-amber-200 dark:border-amber-800">Connecting...</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <!-- Auth Controls -->
+        <div id="authHeaderControls" class="flex items-center gap-1.5">
+          <!-- Rendered dynamically -->
+        </div>
+
+        <!-- Room Code Pill (visible inside a group) -->
+        <button id="headerRoomBadge" onclick="copyShareLink()" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 transition">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span id="headerRoomCode">------</span>
+          <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+          </svg>
+        </button>
+
+        <!-- Language Switcher -->
+        <div class="inline-flex items-center rounded-xl bg-slate-100 dark:bg-slate-800 p-0.5 border border-slate-200/70 dark:border-slate-700" role="group" aria-label="Language">
+          <button id="langBtnEn" onclick="setLanguage('en')" class="px-2 py-1 rounded-lg text-xs font-bold transition">EN</button>
+          <button id="langBtnCs" onclick="setLanguage('cs')" class="px-2 py-1 rounded-lg text-xs font-bold transition">CZ</button>
+        </div>
+
+        <!-- Dark mode toggle -->
+        <button onclick="toggleDarkMode()" title="Toggle Theme" class="p-2 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800 transition">
+          <svg id="sunIcon" class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+          <svg id="moonIcon" class="w-5 h-5 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Notification -->
+  <div id="toast" style="padding-bottom: env(safe-area-inset-bottom, 0px)" class="fixed inset-x-0 bottom-6 z-[100] flex justify-center px-4 transform translate-y-4 opacity-0 transition-all duration-300 pointer-events-none">
+    <div class="max-w-sm bg-slate-900 dark:bg-slate-800 text-white px-5 py-3.5 rounded-xl shadow-2xl border border-slate-700 flex items-center gap-2.5 text-sm font-medium">
+      <span id="toastIcon" class="text-emerald-400">✓</span>
+      <span id="toastMessage">Copied to clipboard</span>
+    </div>
+  </div>
+
+  <!-- VIEW 1: LANDING / GROUP LOBBY -->
+  <main id="lobbyView" class="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-10 sm:py-14">
+    <div class="text-center max-w-2xl mx-auto mb-10">
+      <h1 data-i18n="heroTitle" class="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white mb-3">
+        Split bills effortlessly with your friends.
+      </h1>
+      <p data-i18n="heroSubtitle" class="text-slate-600 dark:text-slate-400 text-base sm:text-lg">
+        Create a shared group room, log expenses in seconds, and let SplitMate calculate the simplest way to settle up. Anyone with the link can view; signed-in friends can add expenses.
+      </p>
+    </div>
+
+    <div class="grid md:grid-cols-2 gap-6 items-start">
+      <!-- Create New Group Card -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-sm border border-slate-200 dark:border-slate-800">
+        <div class="flex items-center gap-2.5 mb-5">
+          <div class="w-8 h-8 rounded-lg bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold">+</div>
+          <h2 data-i18n="createNewGroupTitle" class="text-lg font-bold">Create a New Group</h2>
+        </div>
+
+        <form id="createGroupForm" onsubmit="handleCreateGroup(event)" class="space-y-4">
+          <div>
+            <label data-i18n="groupNameLabel" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Group Name</label>
+            <input type="text" id="newGroupName" required data-i18n-placeholder="groupNamePlaceholder" placeholder="e.g., Summer Roadtrip, Weekend Cabin"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm" />
+          </div>
+
+          <div class="grid grid-cols-3 gap-3">
+            <div class="col-span-1">
+              <label data-i18n="currencyLabel" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Currency</label>
+              <select id="newGroupCurrency" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm font-medium">
+                <option value="Kč">Kč CZK</option>
+                <option value="€">€ EUR</option>
+                <option value="$">$ USD</option>
+                <option value="£">£ GBP</option>
+                <option value="CHF">CHF</option>
+                <option value="¥">¥ JPY</option>
+                <option value="CA$">CA$ CAD</option>
+                <option value="A$">A$ AUD</option>
+              </select>
+            </div>
+            <div class="col-span-2">
+              <label data-i18n="addFriendLabel" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Add Friend</label>
+              <div class="flex gap-2">
+                <input type="text" id="memberNameInput" data-i18n-placeholder="friendNamePlaceholder" placeholder="Friend's name"
+                  onkeydown="if(event.key==='Enter'){event.preventDefault(); addDraftMember();}"
+                  class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm" />
+                <button type="button" onclick="addDraftMember()" data-i18n="addBtn"
+                  class="px-3.5 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 font-semibold text-sm transition">
+                  Add
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Draft Members List -->
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <span data-i18n="membersMinLabel" class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Members (min. 2)</span>
+              <span id="draftMemberCount" class="text-xs text-slate-400">0 added</span>
+            </div>
+            <div id="draftMembersList" class="flex flex-wrap gap-2 min-h-[38px] p-2 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-dashed border-slate-200 dark:border-slate-800">
+              <span data-i18n="noMembersYet" class="text-xs text-slate-400 self-center px-1">No members added yet...</span>
+            </div>
+          </div>
+
+          <button type="submit" id="createGroupBtn" data-i18n="createGroupBtn"
+            class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-semibold text-sm shadow-sm shadow-indigo-500/20 transition">
+            Create Group & Get Link
+          </button>
+        </form>
+      </div>
+
+      <!-- Join Existing Group & Recent Rooms -->
+      <div class="space-y-6">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-sm border border-slate-200 dark:border-slate-800">
+          <div class="flex items-center justify-between gap-2 mb-4">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">→</div>
+              <h2 data-i18n="joinExistingTitle" class="text-lg font-bold">Join Existing Group</h2>
+            </div>
+            <button type="button" onclick="triggerImportFile()"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 transition">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+              </svg>
+              <span data-i18n="importBackupBtn">Import Backup (.json)</span>
+            </button>
+          </div>
+          <p data-i18n="joinExistingDesc" class="text-sm text-slate-500 dark:text-slate-400 mb-4">
+            Enter the 6-character room code shared by your friend, or restore a saved group backup file.
+          </p>
+          <form onsubmit="handleJoinGroup(event)" class="flex gap-2">
+            <input type="text" id="joinCodeInput" maxlength="6" required data-i18n-placeholder="roomCodePlaceholder" placeholder="e.g. X7K9P2"
+              class="flex-1 uppercase tracking-widest font-mono font-bold px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm" />
+            <button type="submit" data-i18n="joinBtn"
+              class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm transition">
+              Join
+            </button>
+          </form>
+        </div>
+
+        <!-- Recent Groups Saved on Device -->
+        <div id="recentRoomsCard" class="hidden bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-sm border border-slate-200 dark:border-slate-800">
+          <h3 data-i18n="recentGroupsTitle" class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3">Your Recent Groups</h3>
+          <div id="recentRoomsList" class="space-y-2"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- VIEW 2: ACTIVE GROUP DASHBOARD -->
+  <main id="groupView" class="hidden flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+    <!-- Guest Read-Only Banner (shown when not signed in) -->
+    <div id="guestReadOnlyBanner" class="hidden bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/80 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 text-xs sm:text-sm text-amber-900 dark:text-amber-200">
+        <svg class="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+        </svg>
+        <span data-i18n="guestBannerText">Read-only view: anyone can inspect balances and history, but you must sign in to add or edit expenses.</span>
+      </div>
+      <button onclick="openSignInModal()" data-i18n="signInBtn"
+        class="self-start sm:self-auto shrink-0 px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition">
+        Sign In
+      </button>
+    </div>
+
+    <!-- Group Header Bar -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <h1 id="groupTitle" class="text-2xl font-extrabold tracking-tight">Group Name</h1>
+          <span id="groupCurrencyBadge" class="px-2.5 py-0.5 rounded-lg text-xs font-bold bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800">Kč</span>
+          <span id="groupRoleBadge" class="hidden px-2.5 py-0.5 rounded-lg text-xs font-bold bg-violet-50 dark:bg-violet-950/80 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800"></span>
+        </div>
+        <div class="flex items-center gap-2 mt-2 flex-wrap" id="groupMembersBar">
+          <!-- Member chips rendered here -->
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <button onclick="openGroupManageModal()" id="manageGroupBtn"
+          class="hidden inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-violet-50 hover:bg-violet-100 dark:bg-violet-950/60 dark:hover:bg-violet-900/70 text-xs font-semibold text-violet-700 dark:text-violet-200 border border-violet-200/80 dark:border-violet-800 transition">
+          <span>🛡️</span>
+          <span data-i18n="manageGroupBtn">Manage Group</span>
+        </button>
+
+        <button onclick="exportGroupBackup()"
+          class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span data-i18n="exportBackupBtn">Export Backup</span>
+        </button>
+
+        <button onclick="triggerImportFile()" id="groupImportBtn"
+          class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+          </svg>
+          <span data-i18n="importBtnShort">Import</span>
+        </button>
+
+        <button onclick="openAddMemberModal()" id="addMemberActionBtn"
+          class="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 transition">
+          <span data-i18n="addFriendBtn">+ Friend</span>
+        </button>
+
+        <button onclick="copyShareLink()"
+          class="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 transition">
+          <span data-i18n="shareLinkBtn">Share Link</span>
+        </button>
+
+        <button onclick="openExpenseModal()" id="mainAddExpenseBtn"
+          class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm shadow-indigo-500/20 flex items-center gap-1.5 transition">
+          <span class="text-base leading-none">+</span> <span data-i18n="addExpenseBtn">Add Expense</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Summary Metrics Row -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+        <span data-i18n="totalGroupSpendLabel" class="text-xs font-semibold uppercase tracking-wider text-slate-400">Total Group Spend</span>
+        <div id="metricTotalSpend" class="text-2xl font-extrabold mt-1 text-slate-900 dark:text-white">0.00 Kč</div>
+        <span id="metricExpenseCount" class="text-xs text-slate-500 mt-1 block">0 expenses logged</span>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+        <span data-i18n="avgPerPersonLabel" class="text-xs font-semibold uppercase tracking-wider text-slate-400">Average Per Person</span>
+        <div id="metricAvgPerson" class="text-2xl font-extrabold mt-1 text-slate-900 dark:text-white">0.00 Kč</div>
+        <span id="metricMemberCount" class="text-xs text-slate-500 mt-1 block">Across 0 members</span>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+        <span data-i18n="settlementStatusLabel" class="text-xs font-semibold uppercase tracking-wider text-slate-400">Settlement Status</span>
+        <div id="metricSettlementCount" class="text-2xl font-extrabold mt-1 text-emerald-600 dark:text-emerald-400">All Settled</div>
+        <span data-i18n="minTransfersSub" class="text-xs text-slate-500 mt-1 block">Minimum transfers needed</span>
+      </div>
+    </div>
+
+    <!-- Main Two-Column Content -->
+    <div class="grid lg:grid-cols-12 gap-6 items-start">
+      <!-- Left Column: Balances & Suggested Settlements (5 cols) -->
+      <div class="lg:col-span-5 space-y-6">
+        <!-- Suggested Settlements Card -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-base font-bold flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+              <span data-i18n="whoOwesWhomTitle">Who Owes Whom</span>
+            </h2>
+            <span data-i18n="simplifiedBadge" class="text-[11px] font-medium text-slate-400">Simplified</span>
+          </div>
+          <div id="settlementsList" class="space-y-3">
+            <!-- Rendered dynamically -->
+          </div>
+        </div>
+
+        <!-- Member Net Balances Card -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <h2 data-i18n="netBalancesTitle" class="text-base font-bold mb-4">Net Member Balances</h2>
+          <div id="memberBalancesList" class="space-y-3">
+            <!-- Rendered dynamically -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Expense & Activity Feed (7 cols) -->
+      <div class="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+          <h2 data-i18n="expensesActivityTitle" class="text-base font-bold">Expenses & Activity</h2>
+          <div class="flex items-center gap-2">
+            <input type="text" id="expenseSearch" oninput="renderDashboard()" data-i18n-placeholder="searchPlaceholder" placeholder="Search..."
+              class="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 w-36 sm:w-44" />
+            <select id="categoryFilter" onchange="renderDashboard()"
+              class="px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="all" data-i18n="catAll">All Categories</option>
+              <option value="Food & Drinks" data-i18n="catFood">Food & Drinks</option>
+              <option value="Transport" data-i18n="catTransport">Transport</option>
+              <option value="Accommodation" data-i18n="catAccommodation">Accommodation</option>
+              <option value="Activities" data-i18n="catActivities">Activities</option>
+              <option value="Groceries" data-i18n="catGroceries">Groceries</option>
+              <option value="Other" data-i18n="catOther">Other</option>
+              <option value="Settlement" data-i18n="catSettlement">Settlements</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="expensesFeed" class="space-y-3">
+          <!-- Expenses rendered here -->
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- MODAL: GROUP MANAGEMENT (MANAGERS / ADMINS) -->
+  <div id="groupManageModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-200 dark:border-slate-800 my-8">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <h3 data-i18n="groupManageModalTitle" class="text-lg font-bold">Group Administration</h3>
+          <p data-i18n="groupManageModalDesc" class="text-xs text-slate-500 dark:text-slate-400">Promote or demote group managers. Any manager or site admin can overwrite this group from a backup.</p>
+        </div>
+        <button onclick="closeGroupManageModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white">✕</button>
+      </div>
+
+      <div id="groupManagersInfoBox" class="mb-4 p-3 rounded-xl bg-violet-50/70 dark:bg-violet-950/40 border border-violet-200/80 dark:border-violet-800/70 text-xs text-violet-900 dark:text-violet-200">
+        <!-- Creator & current managers info -->
+      </div>
+
+      <!-- Promote User / Member to Manager Form -->
+      <form onsubmit="handlePromoteManagerSubmit(event)" class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3 mb-5">
+        <div class="text-xs font-bold uppercase tracking-wider text-violet-600 dark:text-violet-400" data-i18n="promoteMemberHeader">Promote Member to Group Manager</div>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input type="text" id="promoteUsernameInput" list="registeredUsernamesDatalist" required data-i18n-placeholder="promoteUsernamePlaceholder" placeholder="Username (e.g. petr)"
+            class="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500" />
+          <datalist id="registeredUsernamesDatalist"></datalist>
+          <button type="submit" data-i18n="promoteBtn"
+            class="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold transition shrink-0">
+            + Promote
+          </button>
+        </div>
+        <p data-i18n="promoteHelpText" class="text-[11px] text-slate-500 dark:text-slate-400">
+          Newly joined members start as standard members; a manager or admin must promote their account username here.
+        </p>
+      </form>
+
+      <!-- Current Managers List -->
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <span data-i18n="currentManagersLabel" class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Group Managers</span>
+        </div>
+        <div id="groupManagersList" class="space-y-2 max-h-56 overflow-y-auto pr-1">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: SIGN IN -->
+  <div id="signInModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-200 dark:border-slate-800">
+      <div class="flex items-center justify-between mb-4">
+        <h3 data-i18n="signInModalTitle" class="text-lg font-bold">Sign In to SplitMate</h3>
+        <button onclick="closeSignInModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white">✕</button>
+      </div>
+      <p data-i18n="signInModalDesc" class="text-xs text-slate-500 dark:text-slate-400 mb-4">
+        Enter your username and password provided by the group admin.
+      </p>
+      <form onsubmit="handleSignInSubmit(event)" class="space-y-4">
+        <div>
+          <label data-i18n="emailLabel" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Email</label>
+          <input type="email" id="loginEmailInput" required autocomplete="email" data-i18n-placeholder="emailPlaceholder" placeholder="you@example.com"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label data-i18n="passwordLabel" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Password</label>
+          <input type="password" id="loginPasswordInput" required autocomplete="current-password" placeholder="••••••••"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div class="text-right -mt-2">
+          <button type="button" onclick="handleForgotPassword()" data-i18n="forgotPasswordLink" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">Forgot password?</button>
+        </div>
+        <div id="signInError" class="hidden text-xs font-medium text-rose-500 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 rounded-xl px-3 py-2"></div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" onclick="closeSignInModal()" data-i18n="cancelBtn"
+            class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancel</button>
+          <button type="submit" id="signInSubmitBtn" data-i18n="signInBtn"
+            class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition">Sign In</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: CHANGE OWN PASSWORD -->
+  <div id="changePasswordModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-200 dark:border-slate-800">
+      <div class="flex items-center justify-between mb-4">
+        <h3 data-i18n="changePwdModalTitle" class="text-lg font-bold">Change Your Password</h3>
+        <button onclick="closeChangePasswordModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white">✕</button>
+      </div>
+      <form onsubmit="handleChangeOwnPassword(event)" class="space-y-4">
+        <div>
+          <label data-i18n="currentPasswordLabel" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Current Password</label>
+          <input type="password" id="currentPwdInput" required
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label data-i18n="newPasswordLabel" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">New Password</label>
+          <input type="password" id="newPwdInput" required minlength="6"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label data-i18n="confirmPasswordLabel" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Confirm New Password</label>
+          <input type="password" id="confirmPwdInput" required minlength="6"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div id="changePwdError" class="hidden text-xs font-medium text-rose-500 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 rounded-xl px-3 py-2"></div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" onclick="closeChangePasswordModal()" data-i18n="cancelBtn"
+            class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancel</button>
+          <button type="submit" data-i18n="savePasswordBtn"
+            class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition">Update Password</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ADMIN USER MANAGEMENT -->
+  <div id="adminModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-200 dark:border-slate-800 my-8">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h3 data-i18n="adminPanelTitle" class="text-lg font-bold">Friend Account Management</h3>
+          <p data-i18n="adminPanelSub" class="text-xs text-slate-500 dark:text-slate-400">Register new friends or reset forgotten passwords.</p>
+        </div>
+        <button onclick="closeAdminModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white">✕</button>
+      </div>
+
+      <!-- Create New User Form -->
+      <form onsubmit="handleAdminCreateUser(event)" class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3 mb-5">
+        <div class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400" data-i18n="registerFriendHeader">Register New Friend</div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label data-i18n="usernameLabel" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Username</label>
+            <input type="text" id="adminNewUsername" required data-i18n-placeholder="usernamePlaceholder" placeholder="e.g. petr"
+              class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div class="sm:col-span-2">
+            <label data-i18n="emailLabel" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Email</label>
+            <input type="email" id="adminNewEmail" required autocomplete="off" data-i18n-placeholder="emailPlaceholder" placeholder="friend@example.com"
+              class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label data-i18n="initialPasswordLabel" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Initial Password</label>
+            <input type="text" id="adminNewPassword" required minlength="6" data-i18n-placeholder="initialPasswordPlaceholder" placeholder="Temporary password"
+              class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+        <div class="flex justify-end">
+          <button type="submit" data-i18n="createAccountBtn"
+            class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">
+            + Create Friend Account
+          </button>
+        </div>
+      </form>
+
+      <!-- Existing Users List -->
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <span data-i18n="registeredUsersLabel" class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Registered Accounts</span>
+          <button type="button" onclick="loadAllUsersForAdmin()" class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline font-medium" data-i18n="refreshBtn">Refresh</button>
+        </div>
+        <div id="adminUsersList" class="space-y-2 max-h-64 overflow-y-auto pr-1">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD / EDIT EXPENSE -->
+  <div id="expenseModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-200 dark:border-slate-800 my-8">
+      <div class="flex items-center justify-between mb-5">
+        <h3 id="expenseModalTitle" data-i18n="addExpenseModalTitle" class="text-lg font-bold">Add an Expense</h3>
+        <button onclick="closeExpenseModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white">✕</button>
+      </div>
+
+      <form id="expenseForm" onsubmit="handleSaveExpense(event)" class="space-y-4">
+        <input type="hidden" id="editingExpenseId" value="" />
+
+        <div>
+          <label data-i18n="descriptionLabel" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Description</label>
+          <input type="text" id="expTitle" required data-i18n-placeholder="descriptionPlaceholder" placeholder="e.g., Dinner at Trattoria, Uber to Airport"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <div class="grid grid-cols-12 gap-3">
+          <div class="col-span-4">
+            <label data-i18n="currencyLabel" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Currency</label>
+            <select id="expCurrency" onchange="handleExpenseCurrencyChange()"
+              class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="Kč">Kč CZK</option>
+              <option value="€">€ EUR</option>
+              <option value="$">$ USD</option>
+              <option value="£">£ GBP</option>
+              <option value="CHF">CHF</option>
+              <option value="¥">¥ JPY</option>
+              <option value="CA$">CA$ CAD</option>
+              <option value="A$">A$ AUD</option>
+            </select>
+          </div>
+          <div class="col-span-4">
+            <label data-i18n="amountLabel" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Amount</label>
+            <input type="number" id="expAmount" step="0.01" min="0.01" required placeholder="0.00"
+              oninput="updateConversionPreview(); updateSplitPreview();"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div class="col-span-4">
+            <label data-i18n="dateLabel" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Date</label>
+            <input type="date" id="expDate" required
+              class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+
+        <!-- Foreign Currency Exchange Rate Panel -->
+        <div id="fxRateBox" class="hidden p-3.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200/80 dark:border-indigo-800/70 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span id="fxRateTitle" class="text-xs font-semibold text-indigo-900 dark:text-indigo-200">Exchange Rate</span>
+            <span id="fxRateStatus" class="text-[11px] font-medium text-indigo-600 dark:text-indigo-400">Live rate</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="fxUnitPrefix" class="text-xs font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">1 EUR =</span>
+            <input type="number" id="expExchangeRate" step="0.0001" min="0.0001" placeholder="25.00"
+              oninput="updateConversionPreview(); updateSplitPreview();"
+              class="w-28 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-700 text-xs font-mono font-bold text-right focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <span id="fxUnitSuffix" class="text-xs font-mono text-slate-600 dark:text-slate-300">CZK</span>
+            <span class="ml-auto text-xs font-bold text-indigo-700 dark:text-indigo-300" id="fxConvertedPreview">≈ 0.00 Kč</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label data-i18n="paidByLabel" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Paid By</label>
+            <select id="expPaidBy" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <!-- Populated dynamically -->
+            </select>
+          </div>
+          <div>
+            <label data-i18n="categoryLabel" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Category</label>
+            <select id="expCategory" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="Food & Drinks" data-i18n="catFoodOption">🍔 Food & Drinks</option>
+              <option value="Transport" data-i18n="catTransportOption">🚕 Transport</option>
+              <option value="Accommodation" data-i18n="catAccommodationOption">🏨 Accommodation</option>
+              <option value="Activities" data-i18n="catActivitiesOption">🎟️ Activities</option>
+              <option value="Groceries" data-i18n="catGroceriesOption">🛒 Groceries</option>
+              <option value="Other" data-i18n="catOtherOption">🧾 Other</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Split Mode Selector -->
+        <div>
+          <label data-i18n="splitMethodLabel" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Split Method</label>
+          <div class="grid grid-cols-3 gap-2 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+            <button type="button" onclick="setSplitMode('equal')" id="tabSplitEqual" data-i18n="splitEqualTab"
+              class="py-1.5 px-2 rounded-lg text-xs font-semibold bg-white dark:bg-slate-700 shadow-sm text-indigo-600 dark:text-indigo-300 transition">
+              Equally (All)
+            </button>
+            <button type="button" onclick="setSplitMode('selected')" id="tabSplitSelected" data-i18n="splitSelectedTab"
+              class="py-1.5 px-2 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 transition">
+              Select Friends
+            </button>
+            <button type="button" onclick="setSplitMode('exact')" id="tabSplitExact" data-i18n="splitExactTab"
+              class="py-1.5 px-2 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 transition">
+              Exact Amounts
+            </button>
+          </div>
+        </div>
+
+        <!-- Dynamic Split Details Area -->
+        <div id="splitDetailsContainer" class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 space-y-2 max-h-52 overflow-y-auto">
+          <!-- Rendered based on split mode -->
+        </div>
+
+        <div id="splitValidationMsg" class="text-xs font-medium text-rose-500 hidden"></div>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" onclick="closeExpenseModal()" data-i18n="cancelBtn"
+            class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+            Cancel
+          </button>
+          <button type="submit" id="saveExpenseBtn" data-i18n="saveExpenseBtn"
+            class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition">
+            Save Expense
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD FRIEND TO EXISTING GROUP -->
+  <div id="addMemberModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-200 dark:border-slate-800">
+      <h3 data-i18n="addFriendModalTitle" class="text-lg font-bold mb-1">Add Friend to Group</h3>
+      <p data-i18n="addFriendModalDesc" class="text-xs text-slate-500 dark:text-slate-400 mb-4">New members can be included in future expenses immediately.</p>
+      <form onsubmit="handleAddMemberToGroup(event)" class="space-y-4">
+        <input type="text" id="newGroupMemberName" required data-i18n-placeholder="friendNamePlaceholder" placeholder="Friend's name"
+          class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closeAddMemberModal()" data-i18n="cancelBtn"
+            class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Cancel</button>
+          <button type="submit" data-i18n="addFriendSubmitBtn"
+            class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">Add Friend</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Firebase SDK + App Logic -->
+  <script type="module">
+    import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+    import {
+      getAuth,
+      signInAnonymously,
+      onAuthStateChanged,
+      signInWithEmailAndPassword,
+      signOut,
+      createUserWithEmailAndPassword,
+      sendPasswordResetEmail,
+      updatePassword,
+      reauthenticateWithCredential,
+      EmailAuthProvider
+    } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      getDocs,
+      setDoc,
+      deleteDoc,
+      collection,
+      onSnapshot,
+      serverTimestamp,
+      runTransaction,
+      updateDoc,
+      writeBatch,
+      arrayUnion,
+      arrayRemove
+    } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyD4g6UIsqaR-Ca3uFF97I2j3LrJ6PBY-0k",
+      authDomain: "splitmate-friends.firebaseapp.com",
+      projectId: "splitmate-friends",
+      storageBucket: "splitmate-friends.firebasestorage.app",
+      messagingSenderId: "135857427067",
+      appId: "1:135857427067:web:62b59d61cef267fa74c8de"
+    };
+
+    let db = null;
+    let auth = null;
+    let cloudReady = false;
+    let unsubscribeRoom = null;
+    let unsubscribeMonths = null;
+
+    // Data model v2:
+    //   splitmate_rooms/{CODE}                  -> group meta (name, currency, members, managers, ...)
+    //   splitmate_rooms/{CODE}/months/{YYYY-MM} -> { month, expenses: [...] } for that month
+    let roomMeta = null;        // meta of the open group
+    let monthsCache = {};       // { 'YYYY-MM': [expense, ...] }
+    let legacyExpenses = null;  // only set while a pre-v2 group is not migrated yet
+
+    // Expense history is loaded lazily (only when a row's history is opened)
+    const historyCache = {};            // expenseId -> { key, entries, error }
+    const expandedHistory = new Set();  // expense ids whose history panel is open
+    const historyLoading = new Set();
+
+    // --- Internationalization (EN / CS) ---
+    const TRANSLATIONS = {
+      en: {
+        cloudConnected: "Cloud Live",
+        cloudOffline: "Local Fallback",
+        cloudConnecting: "Connecting...",
+        heroTitle: "Split bills effortlessly with your friends.",
+        heroSubtitle: "Create a shared group room, log expenses in seconds, and let SplitMate calculate the simplest way to settle up. Anyone with the link can view; signed-in friends can add expenses.",
+        createNewGroupTitle: "Create a New Group",
+        groupNameLabel: "Group Name",
+        groupNamePlaceholder: "e.g., Summer Roadtrip, Weekend Cabin",
+        currencyLabel: "Currency",
+        addFriendLabel: "Add Friend",
+        friendNamePlaceholder: "Friend's name",
+        addBtn: "Add",
+        membersMinLabel: "Members (min. 2)",
+        membersCountSuffix: "{n} added",
+        noMembersYet: "No members added yet...",
+        createGroupBtn: "Create Group & Get Link",
+        creatingBtn: "Creating...",
+        joinExistingTitle: "Join Existing Group",
+        importBackupBtn: "Import Backup (.json)",
+        joinExistingDesc: "Enter the 6-character room code shared by your friend, or restore a saved group backup file.",
+        roomCodePlaceholder: "e.g. X7K9P2",
+        joinBtn: "Join",
+        recentGroupsTitle: "Your Recent Groups",
+        membersLabel: "members",
+        exportBackupBtn: "Export Backup",
+        importBtnShort: "Import",
+        manageGroupBtn: "Manage Group",
+        roleManagerBadge: "Group Manager",
+        roleAdminBadge: "Site Admin",
+        roleMemberBadge: "Member",
+        creatorLabel: "Creator",
+        groupManageModalTitle: "Group Administration",
+        groupManageModalDesc: "Promote or demote group managers. Any manager or site admin can overwrite this group from a backup.",
+        groupCreatorInfo: "Group creator: <strong>{creator}</strong>",
+        groupCreatorUnknown: "Group creator: <em>Not recorded</em>",
+        promoteMemberHeader: "Promote Member to Group Manager",
+        promoteUsernamePlaceholder: "Username (e.g. petr)",
+        promoteBtn: "+ Promote",
+        promoteHelpText: "Newly joined members start as standard members; a manager or admin must promote their account username here.",
+        currentManagersLabel: "Group Managers",
+        noManagersYet: "No group managers assigned yet.",
+        demoteBtn: "Remove Manager",
+        confirmDemoteManager: "Remove group manager role from '{user}'?",
+        toastManagerPromoted: "{user} is now a group manager!",
+        toastManagerDemoted: "{user} is no longer a group manager",
+        toastEnterUsername: "Enter a username to promote.",
+        toastOverwriteForbidden: "Only a group manager or site admin can overwrite an existing group from a backup.",
+        toastCreateGroupSignInRequired: "Sign in first so you become the group's manager automatically.",
+        addFriendBtn: "+ Friend",
+        shareLinkBtn: "Share Link",
+        addExpenseBtn: "Add Expense",
+        totalGroupSpendLabel: "Total Group Spend",
+        expensesLoggedCount: "{n} expenses logged",
+        avgPerPersonLabel: "Average Per Person",
+        acrossMembersCount: "Across {n} members",
+        settlementStatusLabel: "Settlement Status",
+        allSettled: "All Settled",
+        transfersCount: "{n} transfer(s)",
+        minTransfersSub: "Minimum transfers needed",
+        whoOwesWhomTitle: "Who Owes Whom",
+        simplifiedBadge: "Simplified",
+        noDebtsMessage: "Everyone is square! No debts to settle.",
+        paysLabel: "pays",
+        settleUpBtn: "Settle Up",
+        netBalancesTitle: "Net Member Balances",
+        getsBackLabel: "gets back",
+        owesLabel: "owes",
+        settledLabel: "settled",
+        expensesActivityTitle: "Expenses & Activity",
+        searchPlaceholder: "Search...",
+        catAll: "All Categories",
+        catFood: "Food & Drinks",
+        catTransport: "Transport",
+        catAccommodation: "Accommodation",
+        catActivities: "Activities",
+        catGroceries: "Groceries",
+        catOther: "Other",
+        catSettlement: "Settlements",
+        catFoodOption: "🍔 Food & Drinks",
+        catTransportOption: "🚕 Transport",
+        catAccommodationOption: "🏨 Accommodation",
+        catActivitiesOption: "🎟️ Activities",
+        catGroceriesOption: "🛒 Groceries",
+        catOtherOption: "🧾 Other",
+        noActivityTitle: "No expenses or activity yet.",
+        noActivitySub: 'Click "+ Add Expense" to log the first bill.',
+        settlementPaymentTitle: "Settlement Payment",
+        paidToText: "{from} paid {to}",
+        paidByText: "Paid by {name}",
+        splitWaysText: "Split {n} ways",
+        createdMeta: "Created by {user} on {time}",
+        editedMeta: "Edited by {user} on {time}",
+        editTitle: "Edit",
+        deleteTitle: "Delete",
+        addExpenseModalTitle: "Add an Expense",
+        editExpenseModalTitle: "Edit Expense",
+        descriptionLabel: "Description",
+        descriptionPlaceholder: "e.g., Dinner at Trattoria, Uber to Airport",
+        amountLabel: "Amount",
+        dateLabel: "Date",
+        exchangeRateTitle: "Exchange Rate",
+        liveRateStatus: "Live rate",
+        fetchingRateStatus: "Fetching rate...",
+        defaultRateStatus: "Editable default rate",
+        savedRateStatus: "Saved rate",
+        paidByLabel: "Paid By",
+        categoryLabel: "Category",
+        splitMethodLabel: "Split Method",
+        splitEqualTab: "Equally (All)",
+        splitSelectedTab: "Select Friends",
+        splitExactTab: "Exact Amounts",
+        cancelBtn: "Cancel",
+        saveExpenseBtn: "Save Expense",
+        updateExpenseBtn: "Update Expense",
+        addFriendModalTitle: "Add Friend to Group",
+        addFriendModalDesc: "New members can be included in future expenses immediately.",
+        addFriendSubmitBtn: "Add Friend",
+        splitEquallyAmongAll: "Split equally among all {n} members:",
+        perPersonLabel: "per person",
+        selectAtLeastOne: "Select at least 1 friend to split with.",
+        enterExactShares: "Enter exact shares in {curr} (must total {total}):",
+        remainingLabel: "Remaining:",
+        overByLabel: "Over by:",
+        exactMatchLabel: "Exact match ✓",
+        signInBtn: "Sign In",
+        signOutBtn: "Sign Out",
+        changePwdBtn: "Password",
+        manageUsersBtn: "Users",
+        guestBannerText: "Read-only view: anyone can inspect balances and history, but you must sign in to add or edit expenses.",
+        signInModalTitle: "Sign In to SplitMate",
+        signInModalDesc: "Sign in with the email and password of your SplitMate account.",
+        usernameLabel: "Username",
+        usernamePlaceholder: "e.g. jan",
+        passwordLabel: "Password",
+        invalidCredentials: "Invalid email or password.",
+        changePwdModalTitle: "Change Your Password",
+        currentPasswordLabel: "Current Password",
+        newPasswordLabel: "New Password",
+        confirmPasswordLabel: "Confirm New Password",
+        savePasswordBtn: "Update Password",
+        pwdMismatchError: "New passwords do not match.",
+        currentPwdWrongError: "Current password is incorrect.",
+        adminPanelTitle: "Friend Account Management",
+        adminPanelSub: "Register new friends or reset forgotten passwords.",
+        registerFriendHeader: "Register New Friend",
+        initialPasswordLabel: "Initial Password",
+        initialPasswordPlaceholder: "Temporary password",
+        createAccountBtn: "+ Create Friend Account",
+        registeredUsersLabel: "Registered Accounts",
+        refreshBtn: "Refresh",
+        resetPwdBtn: "Reset Password",
+        deleteUserBtn: "Delete",
+        adminBadge: "ADMIN",
+        confirmSendReset: "Send a password reset email to {user}?",
+        confirmDeleteUser: "Delete account '{user}'?",
+        toastSignInRequired: "Please sign in to add, edit, or settle expenses.",
+        toastSignedIn: "Signed in as {user}",
+        toastSignedOut: "Signed out",
+        toastPwdUpdated: "Password updated successfully!",
+        toastUserCreated: "Account created for {user}",
+        toastUserExists: "Username '{user}' already exists.",
+        toastUserPwdReset: "Password reset email sent to {user}",
+        toastUserDeleted: "Account deleted",
+        emailLabel: "Email",
+        emailPlaceholder: "you@example.com",
+        forgotPasswordLink: "Forgot password?",
+        toastResetEmailSent: "Password reset email sent to {email}",
+        enterEmailFirst: "Enter your email address first.",
+        noAccessError: "This account has not been approved yet. Send this ID to the admin: {uid}",
+        tooManyAttempts: "Too many attempts. Try again later.",
+        networkError: "Network error. Check your connection.",
+        authUnavailable: "Sign-in is unavailable right now (cloud not connected).",
+        toastEmailInUse: "That email already has a login. Use another email or remove it in Firebase Console → Authentication.",
+        weakPasswordError: "Password must be at least 6 characters.",
+        invalidEmailError: "Please enter a valid email address.",
+        usernameInvalidError: "Username: 2–30 characters, only a–z, 0–9, dot, dash, underscore.",
+        authNotEnabled: "Email/Password sign-in is not enabled in Firebase Console.",
+        toastNoPermission: "You don't have permission to do that.",
+        toastNotAllowedExpense: "Only the creator of this expense or a group manager can do that.",
+        toastExpenseGone: "This expense was already deleted.",
+        historyBtn: "History",
+        historyHide: "Hide history",
+        historyLoading: "Loading history…",
+        historyEmpty: "No recorded history for this expense.",
+        historyLoadError: "Could not load the history.",
+        histCreated: "created it",
+        histEdited: "edited it",
+        histDeleted: "deleted it",
+        histField_title: "Title",
+        histField_amount: "Amount",
+        histField_date: "Date",
+        histField_paidBy: "Paid by",
+        histField_category: "Category",
+        histField_splitMode: "Split mode",
+        histField_splits: "Split",
+        toastInvalidName: "Enter a valid name",
+        toastAlreadyAdded: "Already added",
+        toastMinTwoMembers: "Please add at least 2 members to the group.",
+        toastGroupCreated: "Group created! Share the link with your friends.",
+        toastEnter6Code: "Enter a 6-character room code.",
+        toastGroupNotFound: "Group not found. Check the code.",
+        toastAlreadyInGroup: "Already in group",
+        toastFriendAdded: "{name} added to group!",
+        toastShareCopied: "Shareable group link copied!",
+        toastSelectOneFriend: "Please select at least one friend to split with.",
+        toastExactMismatch: "Exact amounts ({sum}) must equal total ({total}).",
+        toastValidExchangeRate: "Please enter a valid positive exchange rate.",
+        toastExpenseUpdated: "Expense updated!",
+        toastExpenseAdded: "Expense added!",
+        toastSettlementRecorded: "Settlement recorded: {from} → {to}",
+        toastEntryDeleted: "Entry deleted",
+        toastCloudSaveFailed: "Could not save to the cloud. Check your connection and try again.",
+        toastCloudReadFailed: "Could not reach the cloud database. Showing the offline copy if there is one.",
+        confirmDeleteEntry: "Delete this entry?",
+        toastBackupExported: "Backup exported ({file})",
+        toastBackupImported: "Imported group “{name}”!",
+        toastInvalidBackup: "Invalid backup file. Please select a valid SplitMate .json file.",
+        confirmOverwriteImport: "Group “{name}” ({code}) already exists. Overwrite it with the imported backup?"
+      },
+      cs: {
+        cloudConnected: "Cloud aktivní",
+        cloudOffline: "Lokální režim",
+        cloudConnecting: "Připojování...",
+        heroTitle: "Rozdělte účty s přáteli snadno a přehledně.",
+        heroSubtitle: "Vytvořte sdílenou skupinu, zapisujte výdaje během vteřiny a SplitMate spočítá nejjednodušší vyrovnání. Skupinu vidí každý s odkazem, výdaje přidávají přihlášení přátelé.",
+        createNewGroupTitle: "Vytvořit novou skupinu",
+        groupNameLabel: "Název skupiny",
+        groupNamePlaceholder: "např. Víkend na chatě, Dovolená Itálie",
+        currencyLabel: "Měna",
+        addFriendLabel: "Přidat člena",
+        friendNamePlaceholder: "Jméno kamaráda",
+        addBtn: "Přidat",
+        membersMinLabel: "Členové (min. 2)",
+        membersCountSuffix: "přidáno: {n}",
+        noMembersYet: "Zatím nebyli přidáni žádní členové...",
+        createGroupBtn: "Vytvořit skupinu a získat odkaz",
+        creatingBtn: "Vytváření...",
+        joinExistingTitle: "Připojit se ke skupině",
+        importBackupBtn: "Importovat zálohu (.json)",
+        joinExistingDesc: "Zadejte 6místný kód místnosti od kamaráda nebo obnovte skupinu ze záložního souboru.",
+        roomCodePlaceholder: "např. X7K9P2",
+        joinBtn: "Vstoupit",
+        recentGroupsTitle: "Vaše nedávné skupiny",
+        membersLabel: "členů",
+        exportBackupBtn: "Exportovat zálohu",
+        importBtnShort: "Import",
+        manageGroupBtn: "Správa skupiny",
+        roleManagerBadge: "Správce skupiny",
+        roleAdminBadge: "Admin",
+        roleMemberBadge: "Člen",
+        creatorLabel: "Zakladatel",
+        groupManageModalTitle: "Správa skupiny",
+        groupManageModalDesc: "Povyšujte nebo odebírejte správce skupiny. Přepsat existující skupinu ze zálohy může jen správce skupiny nebo admin.",
+        groupCreatorInfo: "Zakladatel skupiny: <strong>{creator}</strong>",
+        groupCreatorUnknown: "Zakladatel skupiny: <em>Neuvedeno</em>",
+        promoteMemberHeader: "Povýšit uživatele na správce skupiny",
+        promoteUsernamePlaceholder: "Uživatelské jméno (např. petr)",
+        promoteBtn: "+ Povýšit",
+        promoteHelpText: "Po připojení jsou uživatelé běžní členové; na správce skupiny je musí povýšit jiný správce nebo admin.",
+        currentManagersLabel: "Správci skupiny",
+        noManagersYet: "Zatím nejsou přiřazeni žádní správci skupiny.",
+        demoteBtn: "Odebrat správce",
+        confirmDemoteManager: "Odebrat roli správce skupiny uživateli '{user}'?",
+        toastManagerPromoted: "{user} je nyní správcem skupiny!",
+        toastManagerDemoted: "{user} již není správcem skupiny",
+        toastEnterUsername: "Zadejte uživatelské jméno k povýšení.",
+        toastOverwriteForbidden: "Přepsat existující skupinu ze zálohy smí pouze správce skupiny nebo admin.",
+        toastCreateGroupSignInRequired: "Před založením skupiny se přihlaste, abyste se automaticky stal(a) jejím správcem.",
+        addFriendBtn: "+ Člen",
+        shareLinkBtn: "Sdílet odkaz",
+        addExpenseBtn: "Přidat výdaj",
+        totalGroupSpendLabel: "Celkové výdaje skupiny",
+        expensesLoggedCount: "Zapsáno výdajů: {n}",
+        avgPerPersonLabel: "Průměr na osobu",
+        acrossMembersCount: "Mezi {n} členy",
+        settlementStatusLabel: "Stav vyrovnání",
+        allSettled: "Vše vyrovnáno",
+        transfersCount: "Převodů: {n}",
+        minTransfersSub: "Minimální počet plateb",
+        whoOwesWhomTitle: "Kdo komu dluží",
+        simplifiedBadge: "Zjednodušeno",
+        noDebtsMessage: "Všichni jsou vyrovnaní! Žádné dluhy k úhradě.",
+        paysLabel: "platí",
+        settleUpBtn: "Vyrovnat",
+        netBalancesTitle: "Čisté bilance členů",
+        getsBackLabel: "dostane zpět",
+        owesLabel: "dluží",
+        settledLabel: "vyrovnáno",
+        expensesActivityTitle: "Výdaje a aktivita",
+        searchPlaceholder: "Hledat...",
+        catAll: "Všechny kategorie",
+        catFood: "Jídlo a pití",
+        catTransport: "Doprava",
+        catAccommodation: "Ubytování",
+        catActivities: "Aktivity",
+        catGroceries: "Nákupy",
+        catOther: "Ostatní",
+        catSettlement: "Vyrovnání",
+        catFoodOption: "🍔 Jídlo a pití",
+        catTransportOption: "🚕 Doprava",
+        catAccommodationOption: "🏨 Ubytování",
+        catActivitiesOption: "🎟️ Aktivity",
+        catGroceriesOption: "🛒 Nákupy",
+        catOtherOption: "🧾 Ostatní",
+        noActivityTitle: "Zatím žádné výdaje ani aktivita.",
+        noActivitySub: 'Klikněte na "+ Přidat výdaj" pro zapsání prvního účtu.',
+        settlementPaymentTitle: "Platba vyrovnání",
+        paidToText: "{from} zaplatil(a) {to}",
+        paidByText: "Zaplatil(a): {name}",
+        splitWaysText: "Rozděleno mezi {n}",
+        createdMeta: "Vytvořil(a) {user} • {time}",
+        editedMeta: "Upravil(a) {user} • {time}",
+        editTitle: "Upravit",
+        deleteTitle: "Smazat",
+        addExpenseModalTitle: "Přidat výdaj",
+        editExpenseModalTitle: "Upravit výdaj",
+        descriptionLabel: "Popis",
+        descriptionPlaceholder: "např. Večeře v restauraci, Benzín",
+        amountLabel: "Částka",
+        dateLabel: "Datum",
+        exchangeRateTitle: "Směnný kurz",
+        liveRateStatus: "Aktuální kurz",
+        fetchingRateStatus: "Načítám kurz...",
+        defaultRateStatus: "Upravitelný výchozí kurz",
+        savedRateStatus: "Uložený kurz",
+        paidByLabel: "Platil(a)",
+        categoryLabel: "Kategorie",
+        splitMethodLabel: "Způsob rozdělení",
+        splitEqualTab: "Rovným dílem (všichni)",
+        splitSelectedTab: "Vybraní členové",
+        splitExactTab: "Přesné částky",
+        cancelBtn: "Zrušit",
+        saveExpenseBtn: "Uložit výdaj",
+        updateExpenseBtn: "Aktualizovat výdaj",
+        addFriendModalTitle: "Přidat člena do skupiny",
+        addFriendModalDesc: "Nové členy lze okamžitě zahrnout do budoucích výdajů.",
+        addFriendSubmitBtn: "Přidat člena",
+        splitEquallyAmongAll: "Rozdělit rovným dílem mezi všech {n} členů:",
+        perPersonLabel: "na osobu",
+        selectAtLeastOne: "Vyberte alespoň 1 člena.",
+        enterExactShares: "Zadejte přesné podíly v {curr} (součet musí být {total}):",
+        remainingLabel: "Zbývá:",
+        overByLabel: "Navíc o:",
+        exactMatchLabel: "Přesně sedí ✓",
+        signInBtn: "Přihlásit se",
+        signOutBtn: "Odhlásit",
+        changePwdBtn: "Heslo",
+        manageUsersBtn: "Uživatelé",
+        guestBannerText: "Režim prohlížení: historii a dluhy vidí každý, ale pro přidání či úpravu výdajů se musíte přihlásit.",
+        signInModalTitle: "Přihlášení do SplitMate",
+        signInModalDesc: "Přihlaste se e-mailem a heslem ke svému účtu SplitMate.",
+        usernameLabel: "Uživatelské jméno",
+        usernamePlaceholder: "např. jan",
+        passwordLabel: "Heslo",
+        invalidCredentials: "Neplatný e-mail nebo heslo.",
+        changePwdModalTitle: "Změna vlastního hesla",
+        currentPasswordLabel: "Současné heslo",
+        newPasswordLabel: "Nové heslo",
+        confirmPasswordLabel: "Potvrdit nové heslo",
+        savePasswordBtn: "Změnit heslo",
+        pwdMismatchError: "Nová hesla se neshodují.",
+        currentPwdWrongError: "Současné heslo není správné.",
+        adminPanelTitle: "Správa účtů přátel",
+        adminPanelSub: "Registrujte nové kamarády nebo jim resetujte zapomenuté heslo.",
+        registerFriendHeader: "Registrovat nového kamaráda",
+        initialPasswordLabel: "Výchozí heslo",
+        initialPasswordPlaceholder: "Dočasné heslo",
+        createAccountBtn: "+ Vytvořit účet",
+        registeredUsersLabel: "Registrované účty",
+        refreshBtn: "Obnovit",
+        resetPwdBtn: "Resetovat heslo",
+        deleteUserBtn: "Smazat",
+        adminBadge: "ADMIN",
+        confirmSendReset: "Odeslat e-mail pro obnovení hesla uživateli {user}?",
+        confirmDeleteUser: "Opravdu smazat účet '{user}'?",
+        toastSignInRequired: "Pro přidávání, úpravu nebo vyrovnání výdajů se musíte přihlásit.",
+        toastSignedIn: "Přihlášen jako {user}",
+        toastSignedOut: "Odhlášeno",
+        toastPwdUpdated: "Heslo bylo úspěšně změněno!",
+        toastUserCreated: "Účet pro {user} byl vytvořen",
+        toastUserExists: "Uživatel '{user}' již existuje.",
+        toastUserPwdReset: "E-mail pro obnovení hesla byl odeslán uživateli {user}",
+        toastUserDeleted: "Účet smazán",
+        emailLabel: "E-mail",
+        emailPlaceholder: "vy@example.com",
+        forgotPasswordLink: "Zapomněli jste heslo?",
+        toastResetEmailSent: "E-mail pro obnovení hesla byl odeslán na {email}",
+        enterEmailFirst: "Nejprve zadejte e-mailovou adresu.",
+        noAccessError: "Tento účet zatím nebyl schválen. Pošlete administrátorovi toto ID: {uid}",
+        tooManyAttempts: "Příliš mnoho pokusů. Zkuste to později.",
+        networkError: "Chyba sítě. Zkontrolujte připojení.",
+        authUnavailable: "Přihlášení momentálně není dostupné (cloud není připojen).",
+        toastEmailInUse: "Tento e-mail už má přihlášení. Použijte jiný e-mail nebo jej odstraňte ve Firebase Console → Authentication.",
+        weakPasswordError: "Heslo musí mít alespoň 6 znaků.",
+        invalidEmailError: "Zadejte platnou e-mailovou adresu.",
+        usernameInvalidError: "Uživatelské jméno: 2–30 znaků, jen a–z, 0–9, tečka, pomlčka, podtržítko.",
+        authNotEnabled: "Přihlášení e-mailem a heslem není ve Firebase Console zapnuto.",
+        toastNoPermission: "K tomu nemáte oprávnění.",
+        toastNotAllowedExpense: "To může udělat jen autor výdaje nebo správce skupiny.",
+        toastExpenseGone: "Tento výdaj už byl smazán.",
+        historyBtn: "Historie",
+        historyHide: "Skrýt historii",
+        historyLoading: "Načítám historii…",
+        historyEmpty: "Pro tento výdaj není zaznamenána žádná historie.",
+        historyLoadError: "Historii se nepodařilo načíst.",
+        histCreated: "výdaj vytvořil(a)",
+        histEdited: "výdaj upravil(a)",
+        histDeleted: "výdaj smazal(a)",
+        histField_title: "Název",
+        histField_amount: "Částka",
+        histField_date: "Datum",
+        histField_paidBy: "Zaplatil",
+        histField_category: "Kategorie",
+        histField_splitMode: "Způsob rozdělení",
+        histField_splits: "Rozdělení",
+        toastInvalidName: "Zadejte platné jméno",
+        toastAlreadyAdded: "Již přidáno",
+        toastMinTwoMembers: "Přidejte prosím alespoň 2 členy skupiny.",
+        toastGroupCreated: "Skupina vytvořena! Sdílejte odkaz s přáteli.",
+        toastEnter6Code: "Zadejte 6místný kód místnosti.",
+        toastGroupNotFound: "Skupina nenalezena. Zkontrolujte kód.",
+        toastAlreadyInGroup: "Již je ve skupině",
+        toastFriendAdded: "{name} přidán(a) do skupiny!",
+        toastShareCopied: "Odkaz na skupinu zkopírován!",
+        toastSelectOneFriend: "Vyberte alespoň jednoho člena.",
+        toastExactMismatch: "Součet podílů ({sum}) se musí rovnat celkové částce ({total}).",
+        toastValidExchangeRate: "Zadejte prosím platný kladný směnný kurz.",
+        toastExpenseUpdated: "Výdaj aktualizován!",
+        toastExpenseAdded: "Výdaj přidán!",
+        toastSettlementRecorded: "Vyrovnání uloženo: {from} → {to}",
+        toastEntryDeleted: "Položka smazána",
+        toastCloudSaveFailed: "Nepodařilo se uložit do cloudu. Zkontrolujte připojení a zkuste to znovu.",
+        toastCloudReadFailed: "Cloudová databáze není dostupná. Zobrazuji offline kopii, pokud existuje.",
+        confirmDeleteEntry: "Opravdu smazat tuto položku?",
+        toastBackupExported: "Záloha exportována ({file})",
+        toastBackupImported: "Skupina „{name}“ byla importována!",
+        toastInvalidBackup: "Neplatný záložní soubor. Vyberte prosím platný .json soubor ze SplitMate.",
+        confirmOverwriteImport: "Skupina „{name}“ ({code}) již existuje. Přepsat ji importovanou zálohou?"
+      }
+    };
+
+    const CATEGORY_TRANSLATION_KEY = {
+      "Food & Drinks": "catFood",
+      "Transport": "catTransport",
+      "Accommodation": "catAccommodation",
+      "Activities": "catActivities",
+      "Groceries": "catGroceries",
+      "Other": "catOther",
+      "Settlement": "catSettlement"
+    };
+
+    let currentLang = localStorage.getItem('splitmate_lang') || 'cs';
+    if (!['en', 'cs'].includes(currentLang)) currentLang = 'cs';
+
+    function t(key, vars = {}) {
+      const dict = TRANSLATIONS[currentLang] || TRANSLATIONS.en;
+      let str = dict[key] || TRANSLATIONS.en[key] || key;
+      Object.entries(vars).forEach(([k, v]) => {
+        str = str.split('{' + k + '}').join(String(v));
+      });
+      return str;
+    }
+
+    function updateCloudBadge() {
+      const badge = document.getElementById('cloudStatusBadge');
+      if (!badge) return;
+      if (cloudReady) {
+        badge.textContent = t('cloudConnected');
+        badge.className = "ml-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800";
+      } else {
+        badge.textContent = t('cloudOffline');
+        badge.className = "ml-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-300 border border-amber-200 dark:border-amber-800";
+      }
+    }
+
+    function applyStaticTranslations() {
+      document.documentElement.lang = currentLang;
+
+      const enBtn = document.getElementById('langBtnEn');
+      const csBtn = document.getElementById('langBtnCs');
+      if (enBtn && csBtn) {
+        if (currentLang === 'en') {
+          enBtn.className = "px-2 py-1 rounded-lg text-xs font-bold bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm transition";
+          csBtn.className = "px-2 py-1 rounded-lg text-xs font-bold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white transition";
+        } else {
+          csBtn.className = "px-2 py-1 rounded-lg text-xs font-bold bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm transition";
+          enBtn.className = "px-2 py-1 rounded-lg text-xs font-bold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white transition";
+        }
+      }
+
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        el.textContent = t(key);
+      });
+
+      document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+        const key = el.getAttribute('data-i18n-placeholder');
+        el.setAttribute('placeholder', t(key));
+      });
+
+      updateCloudBadge();
+      renderAuthHeader();
+    }
+
+    window.setLanguage = function(lang) {
+      if (!['en', 'cs'].includes(lang)) return;
+      currentLang = lang;
+      localStorage.setItem('splitmate_lang', lang);
+      applyStaticTranslations();
+      renderDraftMembers();
+      renderRecentRooms();
+      if (currentRoom) {
+        renderDashboard();
+        if (!document.getElementById('groupManageModal').classList.contains('hidden')) {
+          renderGroupManagersModal();
+        }
+        if (!document.getElementById('expenseModal').classList.contains('hidden')) {
+          renderSplitDetails();
+          updateConversionPreview();
+        }
+      }
+    };
+
+    // --- Authentication State & Helpers (Firebase Authentication) ---
+    // currentUser = { uid, username, email, isAdmin } for an approved user, otherwise null (guest).
+    // Approval = a profile document splitmate_profiles/{uid} created by an admin.
+    let currentUser = null;
+
+    function setCurrentUser(user) {
+      currentUser = user;
+      renderAuthHeader();
+      if (currentRoom) renderDashboard();
+    }
+
+    async function resolveRegisteredUser(fbUser) {
+      if (!fbUser || fbUser.isAnonymous) return null;
+      try {
+        const snap = await getDoc(doc(db, 'splitmate_profiles', fbUser.uid));
+        if (!snap.exists()) return null;
+        const p = snap.data();
+        if (!p.username) return null;
+        return {
+          uid: fbUser.uid,
+          username: String(p.username).trim().toLowerCase(),
+          email: p.email || fbUser.email || '',
+          isAdmin: p.role === 'admin'
+        };
+      } catch (err) {
+        console.warn("Could not load user profile:", err);
+        return null;
+      }
+    }
+
+    async function handleAuthStateChange(fbUser) {
+      if (!fbUser) {
+        setCurrentUser(null);
+        // Guests get an anonymous session so they can read shared groups (rules require sign-in)
+        try {
+          await signInAnonymously(auth);
+        } catch (err) {
+          console.warn("Anonymous sign-in failed (enable it in Firebase Authentication):", err);
+        }
+        return;
+      }
+      setCurrentUser(await resolveRegisteredUser(fbUser));
+    }
+
+    function authErrorMessage(err) {
+      const c = err && err.code;
+      if (['auth/invalid-credential', 'auth/user-not-found', 'auth/wrong-password', 'auth/invalid-login-credentials'].includes(c)) return t('invalidCredentials');
+      if (c === 'auth/invalid-email') return t('invalidEmailError');
+      if (c === 'auth/too-many-requests') return t('tooManyAttempts');
+      if (c === 'auth/network-request-failed') return t('networkError');
+      if (c === 'auth/weak-password') return t('weakPasswordError');
+      if (c === 'auth/email-already-in-use') return t('toastEmailInUse');
+      if (c === 'auth/operation-not-allowed') return t('authNotEnabled');
+      return (err && err.message) || String(err);
+    }
+
+    function requireSignedIn() {
+      if (!currentUser) {
+        showToast(t('toastSignInRequired'), "🔒");
+        openSignInModal();
+        return false;
+      }
+      return true;
+    }
+
+    // --- Group Manager & Admin Helpers ---
+    function normalizeManagers(room) {
+      if (!room) return [];
+      const set = new Set();
+      if (Array.isArray(room.managers)) {
+        room.managers.forEach(m => {
+          if (typeof m === 'string' && m.trim()) set.add(m.trim().toLowerCase());
+        });
+      }
+      if (typeof room.createdBy === 'string' && room.createdBy.trim()) {
+        set.add(room.createdBy.trim().toLowerCase());
+      }
+      return Array.from(set);
+    }
+
+    function isSiteAdmin(user = currentUser) {
+      return Boolean(user && user.isAdmin);
+    }
+
+    function isGroupManager(room, user = currentUser) {
+      if (!user || !room) return false;
+      if (isSiteAdmin(user)) return true;
+      const managers = normalizeManagers(room);
+      return managers.includes(user.username.trim().toLowerCase());
+    }
+
+    function canOverwriteRoomFromBackup(targetRoom, user = currentUser) {
+      if (!user) return false;
+      if (isSiteAdmin(user)) return true;
+      if (!targetRoom) return true;
+      return isGroupManager(targetRoom, user);
+    }
+
+    function renderAuthHeader() {
+      const container = document.getElementById('authHeaderControls');
+      if (!container) return;
+
+      if (!currentUser) {
+        container.innerHTML = `
+          <button onclick="openSignInModal()"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
+            </svg>
+            <span>${t('signInBtn')}</span>
+          </button>
+        `;
+      } else {
+        const adminBtnHtml = currentUser.isAdmin ? `
+          <button onclick="openAdminModal()"
+            class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 dark:bg-amber-950 dark:hover:bg-amber-900 text-amber-800 dark:text-amber-200 text-xs font-semibold transition">
+            <span>👑</span>
+            <span>${t('manageUsersBtn')}</span>
+          </button>
+        ` : '';
+
+        container.innerHTML = `
+          ${adminBtnHtml}
+          <button onclick="openChangePasswordModal()" title="${t('changePwdModalTitle')}"
+            class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 transition">
+            <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+            <span class="max-w-[85px] truncate">${escapeHtml(currentUser.username)}</span>
+            <span class="text-[10px] text-slate-400 hidden sm:inline">🔑</span>
+          </button>
+          <button onclick="handleSignOut()"
+            class="px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+            ${t('signOutBtn')}
+          </button>
+        `;
+      }
+    }
+
+    window.openSignInModal = function() {
+      document.getElementById('loginEmailInput').value = '';
+      document.getElementById('loginPasswordInput').value = '';
+      document.getElementById('signInError').classList.add('hidden');
+      document.getElementById('signInModal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('loginEmailInput').focus(), 50);
+    };
+
+    window.closeSignInModal = function() {
+      document.getElementById('signInModal').classList.add('hidden');
+    };
+
+    function showSignInError(msg) {
+      const errEl = document.getElementById('signInError');
+      errEl.textContent = msg;
+      errEl.classList.remove('hidden');
+    }
+
+    window.handleSignInSubmit = async function(e) {
+      e.preventDefault();
+      const email = document.getElementById('loginEmailInput').value.trim();
+      const password = document.getElementById('loginPasswordInput').value;
+      document.getElementById('signInError').classList.add('hidden');
+      if (!email || !password) return;
+      if (!(cloudReady && auth)) {
+        showSignInError(t('authUnavailable'));
+        return;
+      }
+
+      const btn = document.getElementById('signInSubmitBtn');
+      btn.disabled = true;
+      try {
+        const cred = await signInWithEmailAndPassword(auth, email, password);
+        const user = await resolveRegisteredUser(cred.user);
+        if (!user) {
+          // Valid login, but no admin-approved profile: no write access
+          const uid = cred.user.uid;
+          await signOut(auth);
+          showSignInError(t('noAccessError', { uid }));
+          return;
+        }
+        setCurrentUser(user);
+        closeSignInModal();
+        showToast(t('toastSignedIn', { user: user.username }));
+      } catch (err) {
+        console.warn("Sign-in failed:", err);
+        showSignInError(authErrorMessage(err));
+      } finally {
+        btn.disabled = false;
+      }
+    };
+
+    window.handleForgotPassword = async function() {
+      const email = document.getElementById('loginEmailInput').value.trim();
+      document.getElementById('signInError').classList.add('hidden');
+      if (!email) {
+        showSignInError(t('enterEmailFirst'));
+        return;
+      }
+      if (!(cloudReady && auth)) {
+        showSignInError(t('authUnavailable'));
+        return;
+      }
+      try {
+        await sendPasswordResetEmail(auth, email);
+        showToast(t('toastResetEmailSent', { email }), "✉️");
+      } catch (err) {
+        console.warn("Password reset failed:", err);
+        showSignInError(authErrorMessage(err));
+      }
+    };
+
+    window.handleSignOut = async function() {
+      closeGroupManageModal();
+      setCurrentUser(null);
+      try {
+        await signOut(auth);
+      } catch (err) {
+        console.warn("Sign-out failed:", err);
+      }
+      showToast(t('toastSignedOut'), "👋");
+    };
+
+    window.openChangePasswordModal = function() {
+      if (!currentUser) return;
+      document.getElementById('currentPwdInput').value = '';
+      document.getElementById('newPwdInput').value = '';
+      document.getElementById('confirmPwdInput').value = '';
+      document.getElementById('changePwdError').classList.add('hidden');
+      document.getElementById('changePasswordModal').classList.remove('hidden');
+    };
+
+    window.closeChangePasswordModal = function() {
+      document.getElementById('changePasswordModal').classList.add('hidden');
+    };
+
+    window.handleChangeOwnPassword = async function(e) {
+      e.preventDefault();
+      if (!currentUser || !auth || !auth.currentUser) return;
+      const curPwd = document.getElementById('currentPwdInput').value;
+      const newPwd = document.getElementById('newPwdInput').value;
+      const confPwd = document.getElementById('confirmPwdInput').value;
+      const errEl = document.getElementById('changePwdError');
+      errEl.classList.add('hidden');
+
+      const fail = (msg) => { errEl.textContent = msg; errEl.classList.remove('hidden'); };
+      if (newPwd !== confPwd) return fail(t('pwdMismatchError'));
+      if (newPwd.length < 6) return fail(t('weakPasswordError'));
+
+      try {
+        const fbUser = auth.currentUser;
+        const cred = EmailAuthProvider.credential(fbUser.email, curPwd);
+        await reauthenticateWithCredential(fbUser, cred);
+        await updatePassword(fbUser, newPwd);
+      } catch (err) {
+        console.warn("Password change failed:", err);
+        const wrong = ['auth/wrong-password', 'auth/invalid-credential', 'auth/invalid-login-credentials'].includes(err && err.code);
+        return fail(wrong ? t('currentPwdWrongError') : authErrorMessage(err));
+      }
+
+      closeChangePasswordModal();
+      showToast(t('toastPwdUpdated'));
+    };
+
+    // --- Admin Panel Functions ---
+    window.openAdminModal = async function() {
+      if (!currentUser || !currentUser.isAdmin) return;
+      document.getElementById('adminNewUsername').value = '';
+      document.getElementById('adminNewEmail').value = '';
+      document.getElementById('adminNewPassword').value = '';
+      document.getElementById('adminModal').classList.remove('hidden');
+      await loadAllUsersForAdmin();
+    };
+
+    window.closeAdminModal = function() {
+      document.getElementById('adminModal').classList.add('hidden');
+    };
+
+    window.loadAllUsersForAdmin = async function() {
+      const listEl = document.getElementById('adminUsersList');
+      listEl.innerHTML = `<div class="text-xs text-slate-400 py-3 text-center">...</div>`;
+
+      const users = [];
+      try {
+        const snap = await getDocs(collection(db, 'splitmate_profiles'));
+        snap.forEach(d => users.push(d.data()));
+      } catch (err) {
+        console.warn("Could not list users:", err);
+        showToast(t('toastNoPermission'), "🔒");
+      }
+
+      users.sort((a, b) => {
+        if ((a.role === 'admin') !== (b.role === 'admin')) return a.role === 'admin' ? -1 : 1;
+        return String(a.username).localeCompare(String(b.username));
+      });
+
+      listEl.innerHTML = users.map(u => {
+        const isAdm = u.role === 'admin';
+        const isSelf = currentUser && u.uid === currentUser.uid;
+        return `
+          <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-7 h-7 rounded-lg bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-300 text-xs font-bold flex items-center justify-center shrink-0">
+                ${escapeHtml(String(u.username || '?').charAt(0).toUpperCase())}
+              </span>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-sm font-semibold truncate">${escapeHtml(u.username)}</span>
+                  ${isAdm ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300">${t('adminBadge')}</span>` : ''}
+                </div>
+                <div class="text-[11px] text-slate-400 truncate">${escapeHtml(u.email || '')}</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="adminResetUserPassword(${jsArg(u.email)}, ${jsArg(u.username)})"
+                class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-indigo-400 text-xs font-semibold text-slate-700 dark:text-slate-200 transition">
+                ${t('resetPwdBtn')}
+              </button>
+              ${!isAdm && !isSelf ? `
+                <button type="button" onclick="adminDeleteUser(${jsArg(u.uid)}, ${jsArg(u.username)})"
+                  class="px-2 py-1 rounded-lg text-xs font-semibold text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/60 transition">
+                  ${t('deleteUserBtn')}
+                </button>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    };
+
+    window.handleAdminCreateUser = async function(e) {
+      e.preventDefault();
+      if (!currentUser || !currentUser.isAdmin) return;
+      const username = document.getElementById('adminNewUsername').value.trim().toLowerCase();
+      const email = document.getElementById('adminNewEmail').value.trim();
+      const password = document.getElementById('adminNewPassword').value;
+      if (!username || !email || !password) return;
+
+      if (!/^[a-z0-9._-]{2,30}$/.test(username)) {
+        showToast(t('usernameInvalidError'), "⚠️");
+        return;
+      }
+      if (password.length < 6) {
+        showToast(t('weakPasswordError'), "⚠️");
+        return;
+      }
+
+      try {
+        const taken = await getDoc(doc(db, 'splitmate_usernames', username));
+        if (taken.exists()) {
+          showToast(t('toastUserExists', { user: username }), "⚠️");
+          return;
+        }
+      } catch (err) {
+        showToast(t('toastNoPermission'), "🔒");
+        return;
+      }
+
+      // Create the login in a throw-away secondary app so the admin stays signed in
+      let secondaryApp = null;
+      let newUid = null;
+      try {
+        secondaryApp = initializeApp(firebaseConfig, 'secondary-' + Date.now());
+        const secondaryAuth = getAuth(secondaryApp);
+        const cred = await createUserWithEmailAndPassword(secondaryAuth, email, password);
+        newUid = cred.user.uid;
+        await signOut(secondaryAuth);
+      } catch (err) {
+        console.warn("Account creation failed:", err);
+        showToast(authErrorMessage(err), "⚠️");
+        return;
+      } finally {
+        if (secondaryApp) { try { await deleteApp(secondaryApp); } catch (e2) { /* ignore */ } }
+      }
+
+      try {
+        const batch = writeBatch(db);
+        batch.set(doc(db, 'splitmate_profiles', newUid), {
+          uid: newUid,
+          username,
+          email,
+          role: 'user',
+          createdAt: Date.now(),
+          createdBy: currentUser.username
+        });
+        batch.set(doc(db, 'splitmate_usernames', username), { uid: newUid });
+        await batch.commit();
+      } catch (err) {
+        console.error("Saving profile failed:", err);
+        showToast(t('toastCloudSaveFailed'), "⚠️");
+        return;
+      }
+
+      document.getElementById('adminNewUsername').value = '';
+      document.getElementById('adminNewEmail').value = '';
+      document.getElementById('adminNewPassword').value = '';
+      showToast(t('toastUserCreated', { user: username }));
+      await loadAllUsersForAdmin();
+    };
+
+    window.adminResetUserPassword = async function(email, username) {
+      if (!currentUser || !currentUser.isAdmin || !email) return;
+      if (!confirm(t('confirmSendReset', { user: username }))) return;
+      try {
+        await sendPasswordResetEmail(auth, email);
+        showToast(t('toastUserPwdReset', { user: username }), "✉️");
+      } catch (err) {
+        console.warn("Reset email failed:", err);
+        showToast(authErrorMessage(err), "⚠️");
+      }
+    };
+
+    window.adminDeleteUser = async function(uid, username) {
+      if (!currentUser || !currentUser.isAdmin) return;
+      if (currentUser.uid === uid) return;
+      if (!confirm(t('confirmDeleteUser', { user: username }))) return;
+      try {
+        const batch = writeBatch(db);
+        batch.delete(doc(db, 'splitmate_profiles', uid));
+        batch.delete(doc(db, 'splitmate_usernames', String(username).toLowerCase()));
+        await batch.commit();
+        showToast(t('toastUserDeleted'), "🗑️");
+      } catch (err) {
+        console.error("Deleting user failed:", err);
+        showToast(t('toastNoPermission'), "🔒");
+      }
+      await loadAllUsersForAdmin();
+    };
+
+    // --- Group Management Modal Functions ---
+    window.openGroupManageModal = async function() {
+      if (!currentRoom) return;
+      if (!isGroupManager(currentRoom)) {
+        showToast(t('toastOverwriteForbidden'), "🔒");
+        return;
+      }
+      document.getElementById('promoteUsernameInput').value = '';
+      document.getElementById('groupManageModal').classList.remove('hidden');
+
+      const usernames = new Set((currentRoom.members || []).map(m => String(m).toLowerCase()));
+      if (cloudReady && db) {
+        try {
+          const snap = await getDocs(collection(db, 'splitmate_usernames'));
+          snap.forEach(d => usernames.add(d.id));
+        } catch (err) {
+          console.warn("Could not load usernames for datalist:", err);
+        }
+      }
+      const datalist = document.getElementById('registeredUsernamesDatalist');
+      datalist.innerHTML = Array.from(usernames)
+        .filter(Boolean)
+        .sort()
+        .map(u => `<option value="${escapeHtml(u)}"></option>`)
+        .join('');
+
+      renderGroupManagersModal();
+    };
+
+    window.closeGroupManageModal = function() {
+      document.getElementById('groupManageModal').classList.add('hidden');
+    };
+
+    function renderGroupManagersModal() {
+      if (!currentRoom) return;
+      const creator = currentRoom.createdBy ? currentRoom.createdBy.trim().toLowerCase() : '';
+      const managers = normalizeManagers(currentRoom);
+
+      const infoBox = document.getElementById('groupManagersInfoBox');
+      infoBox.innerHTML = creator
+        ? t('groupCreatorInfo', { creator: escapeHtml(creator) })
+        : t('groupCreatorUnknown');
+
+      const listEl = document.getElementById('groupManagersList');
+      if (managers.length === 0) {
+        listEl.innerHTML = `<div class="text-xs text-slate-400 py-3 text-center">${t('noManagersYet')}</div>`;
+        return;
+      }
+
+      listEl.innerHTML = managers.map(mgr => {
+        const isCreator = creator && mgr === creator;
+        const canRemove = !(currentUser && mgr === currentUser.username && managers.length === 1);
+        return `
+          <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-7 h-7 rounded-lg bg-violet-100 dark:bg-violet-950 text-violet-700 dark:text-violet-300 text-xs font-bold flex items-center justify-center shrink-0">
+                ${escapeHtml(mgr.charAt(0).toUpperCase())}
+              </span>
+              <span class="text-sm font-semibold truncate">${escapeHtml(mgr)}</span>
+              ${isCreator ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">${t('creatorLabel')}</span>` : ''}
+            </div>
+            ${canRemove ? `
+              <button type="button" onclick="demoteGroupManager(${jsArg(mgr)})"
+                class="px-2.5 py-1 rounded-lg text-xs font-semibold text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/60 transition shrink-0">
+                ${t('demoteBtn')}
+              </button>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.handlePromoteManagerSubmit = async function(e) {
+      e.preventDefault();
+      if (!currentRoom || !isGroupManager(currentRoom)) return;
+      const targetUser = document.getElementById('promoteUsernameInput').value.trim().toLowerCase();
+      if (!targetUser) {
+        showToast(t('toastEnterUsername'), "⚠️");
+        return;
+      }
+
+      const saved = await updateRoomMeta(
+        { managers: arrayUnion(targetUser) },
+        meta => { meta.managers = Array.from(new Set([...(meta.managers || []), targetUser])); }
+      );
+      if (!saved) return;
+      document.getElementById('promoteUsernameInput').value = '';
+      renderGroupManagersModal();
+      renderDashboard();
+      showToast(t('toastManagerPromoted', { user: targetUser }), "🛡️");
+    };
+
+    window.demoteGroupManager = async function(targetUser) {
+      if (!currentRoom || !isGroupManager(currentRoom)) return;
+      const clean = targetUser.trim().toLowerCase();
+      if (!confirm(t('confirmDemoteManager', { user: clean }))) return;
+
+      const saved = await updateRoomMeta(
+        { managers: arrayRemove(clean) },
+        meta => { meta.managers = (meta.managers || []).filter(m => m !== clean); }
+      );
+      if (!saved) return;
+      renderGroupManagersModal();
+      renderDashboard();
+      showToast(t('toastManagerDemoted', { user: clean }), "👤");
+    };
+
+    // --- Currency Metadata & Exchange Rates ---
+    const CURRENCY_META = {
+      'Kč': { code: 'CZK', after: true },
+      '€': { code: 'EUR', after: false },
+      '$': { code: 'USD', after: false },
+      '£': { code: 'GBP', after: false },
+      'CHF': { code: 'CHF', after: false },
+      '¥': { code: 'JPY', after: false },
+      'CA$': { code: 'CAD', after: false },
+      'A$': { code: 'AUD', after: false }
+    };
+
+    const APPROX_USD_RATES = {
+      USD: 1.0,
+      EUR: 0.92,
+      CZK: 23.2,
+      GBP: 0.79,
+      CHF: 0.88,
+      JPY: 154.0,
+      CAD: 1.39,
+      AUD: 1.53
+    };
+
+    const fxCache = {};
+
+    function getCurrencyCode(symbol) {
+      return (CURRENCY_META[symbol] && CURRENCY_META[symbol].code) || symbol;
+    }
+
+    function getFallbackRate(fromSym, toSym) {
+      if (fromSym === toSym) return 1;
+      const fromCode = getCurrencyCode(fromSym);
+      const toCode = getCurrencyCode(toSym);
+      const fromUsd = APPROX_USD_RATES[fromCode];
+      const toUsd = APPROX_USD_RATES[toCode];
+      if (fromUsd && toUsd) {
+        return Number((toUsd / fromUsd).toFixed(4));
+      }
+      return 1;
+    }
+
+    async function fetchExchangeRate(fromSym, toSym) {
+      if (fromSym === toSym) return { rate: 1, source: 'same' };
+      const fromCode = getCurrencyCode(fromSym);
+      const toCode = getCurrencyCode(toSym);
+      const cacheKey = `${fromCode}_${toCode}`;
+      if (fxCache[cacheKey]) {
+        return { rate: fxCache[cacheKey], source: 'live' };
+      }
+      try {
+        const res = await fetch(`https://open.er-api.com/v6/latest/${encodeURIComponent(fromCode)}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.rates && typeof data.rates[toCode] === 'number') {
+            const rate = Number(data.rates[toCode].toFixed(4));
+            fxCache[cacheKey] = rate;
+            return { rate, source: 'live' };
+          }
+        }
+      } catch (err) {
+        console.warn("FX fetch failed, using fallback rate:", err);
+      }
+      return { rate: getFallbackRate(fromSym, toSym), source: 'fallback' };
+    }
+
+    // --- State Management ---
+    let draftMembers = [];
+    let currentRoom = null;
+    let currentSplitMode = 'equal';
+
+    const CATEGORY_ICONS = {
+      'Food & Drinks': '🍔',
+      'Transport': '🚕',
+      'Accommodation': '🏨',
+      'Activities': '🎟️',
+      'Groceries': '🛒',
+      'Other': '🧾',
+      'Settlement': '🤝'
+    };
+
+    // --- Theme Initialization ---
+    if (localStorage.getItem('splitmate_theme') === 'dark' ||
+       (!localStorage.getItem('splitmate_theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+      document.documentElement.classList.add('dark');
+    }
+
+    window.toggleDarkMode = function() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem('splitmate_theme', isDark ? 'dark' : 'light');
+    };
+
+    let toastTimer = null;
+    function showToast(msg, icon = "✓") {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMessage').textContent = msg;
+      document.getElementById('toastIcon').textContent = icon;
+      toast.classList.remove('translate-y-4', 'opacity-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('translate-y-4', 'opacity-0');
+      }, 3000);
+    }
+
+    function generateRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      return code;
+    }
+
+    function formatMoney(amount, currency) {
+      const num = Number(amount || 0);
+      const locale = currentLang === 'cs' ? 'cs-CZ' : 'en-US';
+      const formattedNum = num.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const meta = CURRENCY_META[currency];
+      if (meta && meta.after) {
+        return `${formattedNum} ${currency}`;
+      }
+      return `${currency}${formattedNum}`;
+    }
+
+    function formatDisplayDate(dateStr) {
+      if (!dateStr) return '';
+      const parts = dateStr.split('-');
+      if (parts.length !== 3) return dateStr;
+      const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      if (isNaN(d.getTime())) return dateStr;
+      return d.toLocaleDateString(currentLang === 'cs' ? 'cs-CZ' : 'en-US', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric'
+      });
+    }
+
+    function formatTimestamp(ts) {
+      if (!ts) return '';
+      const d = new Date(Number(ts));
+      if (isNaN(d.getTime())) return '';
+      const locale = currentLang === 'cs' ? 'cs-CZ' : 'en-US';
+      return d.toLocaleString(locale, {
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    }
+
+    function getCategoryLabel(cat) {
+      const key = CATEGORY_TRANSLATION_KEY[cat];
+      return key ? t(key) : cat;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // Safe string argument for inline onclick="" handlers (handles names like O'Brien)
+    function jsArg(str) {
+      return escapeHtml(JSON.stringify(String(str ?? '')));
+    }
+
+    // --- Cloud Initialization ---
+    async function initCloud() {
+      try {
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+        cloudReady = true;
+        updateCloudBadge();
+        // Wait until Firebase has restored (or created) the session before the app reads data
+        await new Promise((resolve) => {
+          let resolved = false;
+          onAuthStateChanged(auth, async (fbUser) => {
+            try {
+              await handleAuthStateChange(fbUser);
+            } catch (err) {
+              console.warn("Auth state handling failed:", err);
+            }
+            if (!resolved) { resolved = true; resolve(); }
+          });
+        });
+      } catch (err) {
+        console.warn("Firebase init error, using local fallback:", err);
+        cloudReady = false;
+        updateCloudBadge();
+      }
+    }
+
+    // --- Storage Abstraction (Firestore + LocalStorage Mirror) ---
+    function saveRoomToLocalCache(roomData) {
+      const { _legacy, ...cacheable } = roomData;
+      localStorage.setItem(`splitmate_room_${roomData.code}`, JSON.stringify(cacheable));
+      const recents = JSON.parse(localStorage.getItem('splitmate_recents') || '[]');
+      const filtered = recents.filter(r => r.code !== roomData.code);
+      filtered.unshift({
+        code: roomData.code,
+        name: roomData.name,
+        currency: roomData.currency,
+        memberCount: roomData.members.length
+      });
+      localStorage.setItem('splitmate_recents', JSON.stringify(filtered.slice(0, 6)));
+    }
+
+    function removeRoomFromLocalCache(code) {
+      localStorage.removeItem(`splitmate_room_${code}`);
+      try {
+        const recents = JSON.parse(localStorage.getItem('splitmate_recents') || '[]');
+        localStorage.setItem('splitmate_recents', JSON.stringify(recents.filter(r => r.code !== code)));
+      } catch (e) { /* ignore */ }
+    }
+
+    // --- Monthly sharding helpers ---
+    function monthKeyFromDate(dateStr) {
+      return /^\d{4}-\d{2}/.test(dateStr || '') ? dateStr.slice(0, 7) : new Date().toISOString().slice(0, 7);
+    }
+
+    function groupByMonth(expenses) {
+      const map = {};
+      (expenses || []).forEach(exp => {
+        const key = monthKeyFromDate(exp.date);
+        (map[key] = map[key] || []).push(exp);
+      });
+      return map;
+    }
+
+    // Flatten month map -> sorted list (oldest first); de-duplicates by id (newest edit wins).
+    // mode 'active' hides soft-deleted expenses, mode 'deleted' returns only those.
+    function assembleExpenses(map, mode = 'active') {
+      if (!map) map = monthsCache;
+      const useLegacy = Boolean(legacyExpenses) && map === monthsCache;
+      const lists = useLegacy ? [legacyExpenses] : Object.values(map);
+      const byId = new Map();
+      const stamp = x => Number(x.updatedAt || x.createdAt || 0);
+      lists.forEach(list => (list || []).forEach(e => {
+        const prev = byId.get(e.id);
+        if (!prev || stamp(e) >= stamp(prev)) byId.set(e.id, e);
+      }));
+      return Array.from(byId.values())
+        .filter(e => mode === 'deleted' ? Boolean(e.deleted) : !e.deleted)
+        .sort((a, b) =>
+          String(a.date || '').localeCompare(String(b.date || '')) ||
+          Number(a.createdAt || 0) - Number(b.createdAt || 0)
+        );
+    }
+
+    function pruneEmptyMonths(map) {
+      Object.keys(map).forEach(k => { if (!map[k] || !map[k].length) delete map[k]; });
+    }
+
+    function applyChangeToMonthMap(map, change) {
+      const id = change.type === 'delete' ? change.id : change.expense.id;
+      Object.keys(map).forEach(k => { map[k] = (map[k] || []).filter(e => e.id !== id); });
+      if (change.type === 'upsert') {
+        const key = monthKeyFromDate(change.expense.date);
+        (map[key] = map[key] || []).push(change.expense);
+      }
+    }
+
+    function findMonthKeyOfExpense(id) {
+      for (const [key, list] of Object.entries(monthsCache)) {
+        if ((list || []).some(e => e.id === id)) return key;
+      }
+      return null;
+    }
+
+    // Rebuild the flat currentRoom object from meta + months, then re-render
+    function rebuildCurrentRoom() {
+      if (!roomMeta) return;
+      currentRoom = {
+        ...roomMeta,
+        managers: normalizeManagers(roomMeta),
+        expenses: assembleExpenses(),
+        deletedExpenses: assembleExpenses(monthsCache, 'deleted'),
+        _legacy: Boolean(legacyExpenses)
+      };
+      saveRoomToLocalCache(currentRoom);
+      renderDashboard();
+      const manageModal = document.getElementById('groupManageModal');
+      if (manageModal && !manageModal.classList.contains('hidden')) {
+        if (!isGroupManager(currentRoom)) {
+          closeGroupManageModal();
+        } else {
+          renderGroupManagersModal();
+        }
+      }
+    }
+
+    // One-time conversion of a pre-v2 group (expenses inside the room doc) to month docs
+    async function migrateLegacyRoom(code) {
+      const roomRef = doc(db, 'splitmate_rooms', code);
+      return await runTransaction(db, async (tx) => {
+        const snap = await tx.get(roomRef);
+        if (!snap.exists()) return null;
+        const data = snap.data();
+        if (!Array.isArray(data.expenses)) return null;
+        const { expenses, ...meta } = data;
+        const groups = groupByMonth(expenses);
+        Object.entries(groups).forEach(([key, list]) => {
+          tx.set(doc(db, 'splitmate_rooms', code, 'months', key), {
+            month: key,
+            expenses: list,
+            updatedAt: serverTimestamp()
+          });
+        });
+        tx.set(roomRef, {
+          ...meta,
+          schemaVersion: 2,
+          updatedAt: serverTimestamp()
+        });
+        return groups;
+      });
+    }
+
+    async function ensureMigrated() {
+      if (!currentRoom || !currentRoom._legacy) return true;
+      if (!(cloudReady && db)) return true;
+      try {
+        const groups = await migrateLegacyRoom(currentRoom.code);
+        if (groups) {
+          monthsCache = groups;
+          legacyExpenses = null;
+          rebuildCurrentRoom();
+        }
+        return true;
+      } catch (err) {
+        console.error("Migration failed:", err);
+        showToast(t('toastCloudSaveFailed'), "⚠️");
+        return false;
+      }
+    }
+
+    // Create a new group (meta only; expenses live in month docs)
+    async function persistRoomMeta(roomData) {
+      const { expenses, deletedExpenses, _legacy, ...meta } = roomData;
+      const normalized = {
+        ...meta,
+        createdBy: meta.createdBy || null,
+        managers: normalizeManagers(meta),
+        schemaVersion: 2
+      };
+      saveRoomToLocalCache({ ...normalized, expenses: expenses || [], deletedExpenses: deletedExpenses || [] });
+      if (cloudReady && db) {
+        try {
+          await setDoc(doc(db, 'splitmate_rooms', normalized.code), {
+            ...normalized,
+            updatedAt: serverTimestamp()
+          });
+        } catch (err) {
+          console.error("Cloud save failed:", err);
+          showToast(t('toastCloudSaveFailed'), "⚠️");
+          return false;
+        }
+      }
+      return true;
+    }
+
+    // Import: replace meta + ALL month docs of a group in one batch
+    async function replaceRoomFromBackup(room) {
+      const { expenses, deletedExpenses, _legacy, ...meta } = room;
+      saveRoomToLocalCache(room);
+      if (!(cloudReady && db)) return true;
+      try {
+        const monthsRef = collection(db, 'splitmate_rooms', room.code, 'months');
+        const existingMonths = await getDocs(monthsRef);
+        const batch = writeBatch(db);
+        existingMonths.forEach(d => batch.delete(d.ref));
+        Object.entries(groupByMonth([...(expenses || []), ...(deletedExpenses || [])])).forEach(([key, list]) => {
+          batch.set(doc(db, 'splitmate_rooms', room.code, 'months', key), {
+            month: key,
+            expenses: list,
+            updatedAt: serverTimestamp()
+          });
+        });
+        batch.set(doc(db, 'splitmate_rooms', room.code), {
+          ...meta,
+          managers: normalizeManagers(meta),
+          schemaVersion: 2,
+          updatedAt: serverTimestamp()
+        });
+        await batch.commit();
+        return true;
+      } catch (err) {
+        console.error("Cloud import failed:", err);
+        showToast(t('toastCloudSaveFailed'), "⚠️");
+        return false;
+      }
+    }
+
+    // Small meta changes (members / managers). cloudPatch may use arrayUnion/arrayRemove.
+    async function updateRoomMeta(cloudPatch, mutateMeta) {
+      if (!currentRoom || !roomMeta) return false;
+      if (cloudReady && db) {
+        try {
+          await updateDoc(doc(db, 'splitmate_rooms', currentRoom.code), {
+            ...cloudPatch,
+            updatedAt: serverTimestamp()
+          });
+        } catch (err) {
+          console.error("Cloud update failed:", err);
+          showToast(t('toastCloudSaveFailed'), "⚠️");
+          return false;
+        }
+      }
+      mutateMeta(roomMeta);
+      rebuildCurrentRoom();
+      return true;
+    }
+
+    function errWithCode(code) {
+      const e = new Error(code);
+      e.code = code;
+      return e;
+    }
+
+    function findExpenseInMap(map, id) {
+      for (const list of Object.values(map)) {
+        const hit = (list || []).find(e => e.id === id);
+        if (hit) return hit;
+      }
+      return null;
+    }
+
+    // Who may edit or delete an expense: site admin, group manager, or the person who created it
+    function canModifyExpense(exp, user = currentUser) {
+      if (!user || !exp) return false;
+      if (isGroupManager(currentRoom, user)) return true;
+      const creator = String(exp.createdBy || exp.addedBy || '').trim().toLowerCase();
+      return creator !== '' && creator === String(user.username).trim().toLowerCase();
+    }
+
+    // --- Expense history (audit log) ---
+    function expenseAmountLabel(e, roomCurrency) {
+      const orig = e.originalAmount !== undefined ? e.originalAmount : e.amount;
+      const cur = e.originalCurrency || roomCurrency;
+      let label = `${Number(orig || 0).toFixed(2)} ${cur}`;
+      if (cur !== roomCurrency) label += ` (${Number(e.amount || 0).toFixed(2)} ${roomCurrency})`;
+      return label;
+    }
+
+    function expenseSplitsLabel(e) {
+      const src = (e.originalSplits && Object.keys(e.originalSplits).length) ? e.originalSplits : (e.splits || {});
+      return Object.entries(src).map(([m, v]) => `${m} ${Number(v || 0).toFixed(2)}`).join(', ');
+    }
+
+    function diffExpenses(before, after) {
+      const room = currentRoom ? currentRoom.currency : '';
+      const rows = [
+        ['title', before.title, after.title],
+        ['amount', expenseAmountLabel(before, room), expenseAmountLabel(after, room)],
+        ['date', before.date, after.date],
+        ['paidBy', before.paidBy, after.paidBy],
+        ['category', before.category, after.category],
+        ['splitMode', before.splitMode, after.splitMode],
+        ['splits', expenseSplitsLabel(before), expenseSplitsLabel(after)]
+      ];
+      return rows
+        .filter(([, a, b]) => String(a ?? '') !== String(b ?? ''))
+        .map(([field, a, b]) => ({ field, from: String(a ?? ''), to: String(b ?? '') }));
+    }
+
+    function buildHistoryEntry(action, before, after) {
+      return {
+        expenseId: after.id,
+        action,
+        actor: currentUser ? currentUser.username : '',
+        title: String(after.title || ''),
+        changes: (action === 'edited' && before) ? diffExpenses(before, after) : [],
+        snapshot: after
+      };
+    }
+
+    // Transactional read-modify-write of the affected month doc(s): no lost updates.
+    // Permission is re-checked against the fresh data inside the transaction, and the
+    // history entry is written atomically with the change.
+    async function commitMonthChange(code, keys, change, historyEntry = null) {
+      const uniqueKeys = Array.from(new Set(keys.filter(Boolean)));
+      const refFor = (k) => doc(db, 'splitmate_rooms', code, 'months', k);
+      const result = await runTransaction(db, async (tx) => {
+        const snaps = await Promise.all(uniqueKeys.map(k => tx.get(refFor(k))));
+        const map = {};
+        uniqueKeys.forEach((k, i) => {
+          map[k] = snaps[i].exists() ? [...(snaps[i].data().expenses || [])] : [];
+        });
+        const id = change.type === 'delete' ? change.id : change.expense.id;
+        const existing = findExpenseInMap(map, id);
+        if (existing) {
+          if (!canModifyExpense(existing)) throw errWithCode('forbidden');
+          if (existing.deleted) throw errWithCode('gone');
+        }
+        applyChangeToMonthMap(map, change);
+        uniqueKeys.forEach(k => {
+          if (map[k].length) {
+            tx.set(refFor(k), { month: k, expenses: map[k], updatedAt: serverTimestamp() });
+          } else {
+            tx.delete(refFor(k));
+          }
+        });
+        if (historyEntry) {
+          tx.set(doc(collection(db, 'splitmate_rooms', code, 'history', id, 'entries')), {
+            ...historyEntry,
+            at: serverTimestamp()
+          });
+        }
+        return map;
+      });
+      if (currentRoom && currentRoom.code === code) {
+        Object.entries(result).forEach(([k, list]) => {
+          if (list.length) monthsCache[k] = list; else delete monthsCache[k];
+        });
+        rebuildCurrentRoom();
+      }
+    }
+
+    function reportSaveError(err) {
+      console.error("Saving expense failed:", err);
+      if (err && err.code === 'forbidden') showToast(t('toastNotAllowedExpense'), "🔒");
+      else if (err && err.code === 'gone') showToast(t('toastExpenseGone'), "⚠️");
+      else showToast(t('toastCloudSaveFailed'), "⚠️");
+    }
+
+    async function saveExpense(expense, { action = null, before = null } = {}) {
+      if (!currentRoom) return false;
+      if (!(await ensureMigrated())) return false;
+      if (!before) before = (currentRoom.expenses || []).find(e => e.id === expense.id) || null;
+      if (!action) action = before ? 'edited' : 'created';
+      if (before && !canModifyExpense(before)) {
+        showToast(t('toastNotAllowedExpense'), "🔒");
+        return false;
+      }
+      const change = { type: 'upsert', expense };
+      if (cloudReady && db) {
+        try {
+          await commitMonthChange(
+            currentRoom.code,
+            [monthKeyFromDate(expense.date), findMonthKeyOfExpense(expense.id)],
+            change,
+            buildHistoryEntry(action, before, expense)
+          );
+          return true;
+        } catch (err) {
+          reportSaveError(err);
+          return false;
+        }
+      }
+      applyChangeToMonthMap(monthsCache, change);
+      pruneEmptyMonths(monthsCache);
+      rebuildCurrentRoom();
+      return true;
+    }
+
+    // Soft delete: the expense stays in the database, flagged as deleted (not counted, not shown)
+    async function deleteExpenseFromRoom(id) {
+      if (!currentRoom) return false;
+      const existing = (currentRoom.expenses || []).find(e => e.id === id);
+      if (!existing) return false;
+      if (!canModifyExpense(existing)) {
+        showToast(t('toastNotAllowedExpense'), "🔒");
+        return false;
+      }
+      const nowMs = Date.now();
+      const actor = currentUser ? currentUser.username : '';
+      const softDeleted = {
+        ...existing,
+        deleted: true,
+        deletedBy: actor,
+        deletedAt: nowMs,
+        updatedBy: actor,
+        updatedAt: nowMs
+      };
+      return await saveExpense(softDeleted, { action: 'deleted', before: existing });
+    }
+
+    // --- Lazy-loaded history panel ---
+    function tsMillis(v) {
+      if (!v) return 0;
+      if (typeof v.toMillis === 'function') return v.toMillis();
+      return Number(v) || 0;
+    }
+
+    function historyKeyOf(exp) {
+      return String(exp.updatedAt || exp.createdAt || 0);
+    }
+
+    function renderHistoryInner(id) {
+      const exp = currentRoom && (currentRoom.expenses || []).find(e => e.id === id);
+      const c = historyCache[id];
+      if (!exp || !c || c.key !== historyKeyOf(exp)) {
+        return `<div class="text-xs text-slate-400">${t('historyLoading')}</div>`;
+      }
+      if (c.error) return `<div class="text-xs text-rose-500">${t('historyLoadError')}</div>`;
+      if (!c.entries.length) return `<div class="text-xs text-slate-400">${t('historyEmpty')}</div>`;
+      const labels = { created: 'histCreated', edited: 'histEdited', deleted: 'histDeleted' };
+      return c.entries.map(en => {
+        const when = formatTimestamp(tsMillis(en.at));
+        const changes = (en.changes || []).map(ch => `
+          <div class="text-[11px] text-slate-500 dark:text-slate-400 ml-3">
+            • ${escapeHtml(t('histField_' + ch.field))}:
+            <span class="line-through opacity-70">${escapeHtml(ch.from || '—')}</span>
+            → <strong>${escapeHtml(ch.to || '—')}</strong>
+          </div>`).join('');
+        return `
+          <div class="py-1.5 border-b border-slate-200/70 dark:border-slate-700/70 last:border-0">
+            <div class="text-xs">
+              <strong>${escapeHtml(en.actor || '—')}</strong> ${t(labels[en.action] || 'histEdited')}
+              <span class="text-slate-400"> • ${escapeHtml(when)}</span>
+            </div>
+            ${changes}
+          </div>`;
+      }).join('');
+    }
+
+    function paintHistory(id) {
+      const el = Array.from(document.querySelectorAll('[data-hist-id]')).find(x => x.dataset.histId === id);
+      if (el) el.innerHTML = renderHistoryInner(id);
+    }
+
+    async function ensureHistoryLoaded(id) {
+      const exp = currentRoom && (currentRoom.expenses || []).find(e => e.id === id);
+      if (!exp) return;
+      const key = historyKeyOf(exp);
+      if (historyCache[id] && historyCache[id].key === key) return;
+      if (historyLoading.has(id)) return;
+      historyLoading.add(id);
+      try {
+        if (!(cloudReady && db)) {
+          historyCache[id] = { key, entries: [] };
+        } else {
+          const snap = await getDocs(collection(db, 'splitmate_rooms', currentRoom.code, 'history', id, 'entries'));
+          const entries = [];
+          snap.forEach(d => entries.push({ id: d.id, ...d.data() }));
+          entries.sort((a, b) => tsMillis(b.at) - tsMillis(a.at));
+          historyCache[id] = { key, entries };
+        }
+      } catch (err) {
+        console.warn("Could not load expense history:", err);
+        historyCache[id] = { key, entries: [], error: true };
+      } finally {
+        historyLoading.delete(id);
+      }
+      paintHistory(id);
+    }
+
+    window.toggleExpenseHistory = function(id) {
+      if (expandedHistory.has(id)) expandedHistory.delete(id);
+      else expandedHistory.add(id);
+      renderDashboard();
+    };
+
+    async function loadRoomByCode(code, { withExpenses = true } = {}) {
+      const cleanCode = code.trim().toUpperCase();
+      if (cloudReady && db) {
+        try {
+          const roomRef = doc(db, 'splitmate_rooms', cleanCode);
+          let snap = await getDoc(roomRef);
+          if (snap.exists()) {
+            let data = snap.data();
+            let legacy = Array.isArray(data.expenses) ? data.expenses : null;
+            if (legacy) {
+              try {
+                await migrateLegacyRoom(cleanCode);
+                snap = await getDoc(roomRef);
+                data = snap.data();
+                legacy = Array.isArray(data.expenses) ? data.expenses : null;
+              } catch (mErr) {
+                console.warn("Auto-migration failed, showing legacy data:", mErr);
+              }
+            }
+            const { expenses: _ignored, ...meta } = data;
+            let expenses = [];
+            let deletedExpenses = [];
+            if (legacy) {
+              expenses = legacy;
+            } else if (withExpenses) {
+              const monthsSnap = await getDocs(collection(db, 'splitmate_rooms', cleanCode, 'months'));
+              const map = {};
+              monthsSnap.forEach(d => { map[d.id] = d.data().expenses || []; });
+              expenses = assembleExpenses(map);
+              deletedExpenses = assembleExpenses(map, 'deleted');
+            }
+            return { ...meta, managers: normalizeManagers(meta), expenses, deletedExpenses, _legacy: Boolean(legacy) };
+          }
+          // Cloud reachable but group doesn't exist (e.g. DB was wiped): forget stale cache
+          removeRoomFromLocalCache(cleanCode);
+          return null;
+        } catch (err) {
+          console.warn("Cloud fetch failed, checking local cache:", err);
+          showToast(t('toastCloudReadFailed'), "⚠️");
+        }
+      }
+      const cached = localStorage.getItem(`splitmate_room_${cleanCode}`);
+      if (!cached) return null;
+      const parsed = JSON.parse(cached);
+      return { ...parsed, managers: normalizeManagers(parsed), expenses: parsed.expenses || [] };
+    }
+
+    function subscribeToRoom(code) {
+      if (unsubscribeRoom) { unsubscribeRoom(); unsubscribeRoom = null; }
+      if (unsubscribeMonths) { unsubscribeMonths(); unsubscribeMonths = null; }
+      if (!(cloudReady && db)) return;
+
+      unsubscribeRoom = onSnapshot(doc(db, 'splitmate_rooms', code), (snap) => {
+        if (!snap.exists()) return;
+        const { expenses: legacy, ...meta } = snap.data();
+        roomMeta = meta;
+        legacyExpenses = Array.isArray(legacy) ? legacy : null;
+        rebuildCurrentRoom();
+      }, (err) => {
+        console.warn("Realtime listener error (room):", err);
+      });
+
+      unsubscribeMonths = onSnapshot(collection(db, 'splitmate_rooms', code, 'months'), (snap) => {
+        const fresh = {};
+        snap.forEach(d => { fresh[d.id] = d.data().expenses || []; });
+        monthsCache = fresh;
+        rebuildCurrentRoom();
+      }, (err) => {
+        console.warn("Realtime listener error (months):", err);
+        showToast(t('toastCloudReadFailed'), "⚠️");
+      });
+    }
+
+    // --- Export & Import JSON Group Backup ---
+    window.exportGroupBackup = function() {
+      if (!currentRoom) return;
+      const exportPayload = {
+        app: "SplitMate",
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        group: {
+          code: currentRoom.code,
+          name: currentRoom.name,
+          currency: currentRoom.currency,
+          createdBy: currentRoom.createdBy || null,
+          managers: normalizeManagers(currentRoom),
+          members: currentRoom.members || [],
+          expenses: currentRoom.expenses || [],
+          deletedExpenses: currentRoom.deletedExpenses || []
+        }
+      };
+
+      const jsonStr = JSON.stringify(exportPayload, null, 2);
+      const blob = new Blob([jsonStr], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+
+      const safeName = (currentRoom.name || 'group')
+        .toLowerCase()
+        .replace(/[^a-z0-9À-ſ]+/gi, '-')
+        .replace(/^-+|-+$/g, '') || 'group';
+      const dateStamp = new Date().toISOString().split('T')[0];
+      const fileName = `splitmate-${safeName}-${dateStamp}.json`;
+
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      showToast(t('toastBackupExported', { file: fileName }), "💾");
+    };
+
+    window.triggerImportFile = function() {
+      if (!requireSignedIn()) return;
+      const input = document.getElementById('importFileInput');
+      input.value = '';
+      input.click();
+    };
+
+    window.handleImportFile = async function(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      if (!requireSignedIn()) return;
+
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        const groupData = parsed && parsed.group ? parsed.group : parsed;
+
+        if (!groupData || typeof groupData.name !== 'string' || !Array.isArray(groupData.members) || groupData.members.length < 2) {
+          showToast(t('toastInvalidBackup'), "⚠️");
+          return;
+        }
+
+        const cleanCode = (typeof groupData.code === 'string' && groupData.code.trim().length >= 4)
+          ? groupData.code.trim().toUpperCase().slice(0, 6)
+          : generateRoomCode();
+
+        const existing = await loadRoomByCode(cleanCode, { withExpenses: false });
+        if (existing) {
+          if (!canOverwriteRoomFromBackup(existing)) {
+            showToast(t('toastOverwriteForbidden'), "🔒");
+            return;
+          }
+          const ok = confirm(t('confirmOverwriteImport', { name: existing.name, code: cleanCode }));
+          if (!ok) return;
+        }
+
+        const actor = currentUser.username;
+        const createdBy = existing
+          ? (existing.createdBy || groupData.createdBy || actor)
+          : (isSiteAdmin() ? (groupData.createdBy || actor) : actor);
+
+        const managersSet = new Set();
+        if (existing) {
+          normalizeManagers(existing).forEach(m => managersSet.add(m));
+        }
+        if (Array.isArray(groupData.managers)) {
+          groupData.managers.forEach(m => {
+            if (typeof m === 'string' && m.trim()) managersSet.add(m.trim().toLowerCase());
+          });
+        }
+        if (createdBy) managersSet.add(String(createdBy).trim().toLowerCase());
+        managersSet.add(actor.toLowerCase());
+
+        const sanitizedRoom = {
+          code: cleanCode,
+          name: groupData.name.trim() || "Imported Group",
+          currency: groupData.currency || "Kč",
+          createdBy: String(createdBy).trim().toLowerCase(),
+          managers: Array.from(managersSet),
+          members: groupData.members.map(m => String(m).trim()).filter(Boolean),
+          expenses: [
+            ...(Array.isArray(groupData.expenses) ? groupData.expenses : []),
+            ...(Array.isArray(groupData.deletedExpenses) ? groupData.deletedExpenses : [])
+          ]
+        };
+
+        const imported = await replaceRoomFromBackup(sanitizedRoom);
+        if (!imported) return;
+        openRoom(sanitizedRoom);
+        showToast(t('toastBackupImported', { name: sanitizedRoom.name }), "📂");
+      } catch (err) {
+        console.error("Failed to import backup:", err);
+        showToast(t('toastInvalidBackup'), "⚠️");
+      }
+    };
+
+    // --- Lobby / Draft Members Logic ---
+    window.addDraftMember = function() {
+      const input = document.getElementById('memberNameInput');
+      const name = input.value.trim();
+      if (!name) return;
+      if (name.length > 24) {
+        showToast(t('toastInvalidName'), "⚠️");
+        return;
+      }
+      if (draftMembers.some(m => m.toLowerCase() === name.toLowerCase())) {
+        showToast(t('toastAlreadyAdded'), "⚠️");
+        return;
+      }
+      draftMembers.push(name);
+      input.value = '';
+      renderDraftMembers();
+    };
+
+    window.removeDraftMember = function(index) {
+      draftMembers.splice(index, 1);
+      renderDraftMembers();
+    };
+
+    function renderDraftMembers() {
+      const list = document.getElementById('draftMembersList');
+      const count = document.getElementById('draftMemberCount');
+      count.textContent = t('membersCountSuffix', { n: draftMembers.length });
+
+      if (draftMembers.length === 0) {
+        list.innerHTML = `<span class="text-xs text-slate-400 self-center px-1">${t('noMembersYet')}</span>`;
+        return;
+      }
+
+      list.innerHTML = draftMembers.map((name, idx) => `
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300 text-xs font-semibold border border-indigo-200 dark:border-indigo-800">
+          ${escapeHtml(name)}
+          <button type="button" onclick="removeDraftMember(${idx})" class="hover:text-rose-500 font-bold">×</button>
+        </span>
+      `).join('');
+    }
+
+    window.handleCreateGroup = async function(e) {
+      e.preventDefault();
+      if (!currentUser) {
+        showToast(t('toastCreateGroupSignInRequired'), "🔒");
+        openSignInModal();
+        return;
+      }
+      if (draftMembers.length < 2) {
+        showToast(t('toastMinTwoMembers'), "⚠️");
+        return;
+      }
+      const btn = document.getElementById('createGroupBtn');
+      btn.disabled = true;
+      btn.textContent = t('creatingBtn');
+
+      const name = document.getElementById('newGroupName').value.trim();
+      const currency = document.getElementById('newGroupCurrency').value;
+      const code = generateRoomCode();
+      const creatorUsername = currentUser.username.trim().toLowerCase();
+
+      const newRoom = {
+        code,
+        name,
+        currency,
+        createdBy: creatorUsername,
+        managers: [creatorUsername],
+        members: [...draftMembers],
+        expenses: []
+      };
+
+      try {
+        await persistRoomMeta(newRoom);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = t('createGroupBtn');
+      }
+      openRoom(newRoom);
+      showToast(t('toastGroupCreated'));
+    };
+
+    window.handleJoinGroup = async function(e) {
+      e.preventDefault();
+      const code = document.getElementById('joinCodeInput').value.trim().toUpperCase();
+      if (code.length < 4) {
+        showToast(t('toastEnter6Code'), "⚠️");
+        return;
+      }
+      const room = await loadRoomByCode(code);
+      if (!room) {
+        showToast(t('toastGroupNotFound'), "⚠️");
+        return;
+      }
+      openRoom(room);
+    };
+
+    function renderRecentRooms() {
+      const recents = JSON.parse(localStorage.getItem('splitmate_recents') || '[]');
+      const card = document.getElementById('recentRoomsCard');
+      const list = document.getElementById('recentRoomsList');
+      if (!recents.length) {
+        card.classList.add('hidden');
+        return;
+      }
+      card.classList.remove('hidden');
+      list.innerHTML = recents.map(r => `
+        <button onclick="openRoomByCode(${jsArg(r.code)})"
+          class="w-full flex items-center justify-between p-3 rounded-xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800 border border-slate-200/70 dark:border-slate-700/70 text-left transition">
+          <div>
+            <div class="font-semibold text-sm">${escapeHtml(r.name)}</div>
+            <div class="text-xs text-slate-400">${r.memberCount} ${t('membersLabel')} • ${r.currency}</div>
+          </div>
+          <span class="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">${escapeHtml(r.code)}</span>
+        </button>
+      `).join('');
+    }
+
+    window.openRoomByCode = async function(code) {
+      const room = await loadRoomByCode(code);
+      if (room) openRoom(room);
+      else showToast(t('toastGroupNotFound'), "⚠️");
+    };
+
+    function openRoom(room) {
+      const { expenses, deletedExpenses, _legacy, ...meta } = room;
+      const useLegacy = Boolean(_legacy) && cloudReady && db;
+      roomMeta = { ...meta, managers: normalizeManagers(meta) };
+      legacyExpenses = useLegacy ? (expenses || []) : null;
+      monthsCache = useLegacy ? {} : groupByMonth([...(expenses || []), ...(deletedExpenses || [])]);
+      expandedHistory.clear();
+      Object.keys(historyCache).forEach(k => delete historyCache[k]);
+      currentRoom = {
+        ...roomMeta,
+        expenses: assembleExpenses(),
+        deletedExpenses: assembleExpenses(monthsCache, 'deleted'),
+        _legacy: useLegacy
+      };
+      saveRoomToLocalCache(currentRoom);
+      try { window.history.replaceState({}, '', `?room=${currentRoom.code}`); } catch (e) { /* e.g. file:// */ }
+
+      document.getElementById('lobbyView').classList.add('hidden');
+      document.getElementById('groupView').classList.remove('hidden');
+      document.getElementById('headerRoomBadge').classList.remove('hidden');
+      document.getElementById('headerRoomBadge').classList.add('inline-flex');
+      document.getElementById('headerRoomCode').textContent = currentRoom.code;
+
+      subscribeToRoom(currentRoom.code);
+      renderDashboard();
+    }
+
+    window.goHome = function() {
+      if (unsubscribeRoom) { unsubscribeRoom(); unsubscribeRoom = null; }
+      if (unsubscribeMonths) { unsubscribeMonths(); unsubscribeMonths = null; }
+      currentRoom = null;
+      roomMeta = null;
+      monthsCache = {};
+      legacyExpenses = null;
+      expandedHistory.clear();
+      Object.keys(historyCache).forEach(k => delete historyCache[k]);
+      try { window.history.replaceState({}, '', window.location.pathname); } catch (e) { /* e.g. file:// */ }
+      document.getElementById('groupView').classList.add('hidden');
+      document.getElementById('lobbyView').classList.remove('hidden');
+      document.getElementById('headerRoomBadge').classList.add('hidden');
+      document.getElementById('headerRoomBadge').classList.remove('inline-flex');
+      renderRecentRooms();
+    };
+
+    window.copyShareLink = function() {
+      if (!currentRoom) return;
+      const url = `${window.location.origin}${window.location.pathname}?room=${currentRoom.code}`;
+      const done = () => showToast(t('toastShareCopied'));
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(done).catch(() => { window.prompt('Link:', url); });
+      } else {
+        window.prompt('Link:', url);
+      }
+    };
+
+    // --- Add Member to Active Room ---
+    window.openAddMemberModal = function() {
+      if (!requireSignedIn()) return;
+      document.getElementById('newGroupMemberName').value = '';
+      document.getElementById('addMemberModal').classList.remove('hidden');
+    };
+    window.closeAddMemberModal = function() {
+      document.getElementById('addMemberModal').classList.add('hidden');
+    };
+    window.handleAddMemberToGroup = async function(e) {
+      e.preventDefault();
+      if (!requireSignedIn()) return;
+      const name = document.getElementById('newGroupMemberName').value.trim();
+      if (!name) return;
+      if (currentRoom.members.some(m => m.toLowerCase() === name.toLowerCase())) {
+        showToast(t('toastAlreadyInGroup'), "⚠️");
+        return;
+      }
+      const saved = await updateRoomMeta(
+        { members: arrayUnion(name) },
+        meta => { meta.members = [...(meta.members || []), name]; }
+      );
+      if (!saved) return;
+      closeAddMemberModal();
+      renderDashboard();
+      showToast(t('toastFriendAdded', { name }));
+    };
+
+    // --- Expense & Settlement Calculations ---
+    function computeBalancesAndDebts(room) {
+      const balances = {};
+      room.members.forEach(m => balances[m] = 0);
+
+      let totalSpend = 0;
+      let regularExpenseCount = 0;
+
+      (room.expenses || []).forEach(exp => {
+        const amt = Number(exp.amount || 0);
+        if (exp.isSettlement) {
+          if (balances[exp.paidBy] !== undefined) balances[exp.paidBy] += amt;
+          const receiver = Object.keys(exp.splits || {})[0];
+          if (receiver && balances[receiver] !== undefined) balances[receiver] -= amt;
+        } else {
+          totalSpend += amt;
+          regularExpenseCount += 1;
+          if (balances[exp.paidBy] !== undefined) balances[exp.paidBy] += amt;
+          Object.entries(exp.splits || {}).forEach(([member, share]) => {
+            if (balances[member] !== undefined) {
+              balances[member] -= Number(share || 0);
+            }
+          });
+        }
+      });
+
+      const debtors = [];
+      const creditors = [];
+      Object.entries(balances).forEach(([member, bal]) => {
+        const rounded = Math.round(bal * 100) / 100;
+        if (rounded < -0.009) debtors.push({ member, amount: -rounded });
+        else if (rounded > 0.009) creditors.push({ member, amount: rounded });
+      });
+
+      debtors.sort((a, b) => b.amount - a.amount);
+      creditors.sort((a, b) => b.amount - a.amount);
+
+      const settlements = [];
+      let i = 0, j = 0;
+      while (i < debtors.length && j < creditors.length) {
+        const transfer = Math.min(debtors[i].amount, creditors[j].amount);
+        if (transfer > 0.009) {
+          settlements.push({
+            from: debtors[i].member,
+            to: creditors[j].member,
+            amount: Math.round(transfer * 100) / 100
+          });
+        }
+        debtors[i].amount -= transfer;
+        creditors[j].amount -= transfer;
+        if (debtors[i].amount < 0.01) i++;
+        if (creditors[j].amount < 0.01) j++;
+      }
+
+      return { balances, settlements, totalSpend, regularExpenseCount };
+    }
+
+    // --- Render Active Group Dashboard ---
+    window.renderDashboard = function() {
+      if (!currentRoom) return;
+      const curr = currentRoom.currency;
+      const isSignedIn = Boolean(currentUser);
+      const userIsManager = isGroupManager(currentRoom);
+      const managers = normalizeManagers(currentRoom);
+
+      const banner = document.getElementById('guestReadOnlyBanner');
+      const addExpenseBtn = document.getElementById('mainAddExpenseBtn');
+      const addMemberBtn = document.getElementById('addMemberActionBtn');
+      const manageGroupBtn = document.getElementById('manageGroupBtn');
+      const roleBadge = document.getElementById('groupRoleBadge');
+
+      if (isSignedIn) {
+        banner.classList.add('hidden');
+        addExpenseBtn.classList.remove('opacity-60');
+        addMemberBtn.classList.remove('opacity-60');
+        roleBadge.classList.remove('hidden');
+        if (isSiteAdmin()) {
+          roleBadge.textContent = t('roleAdminBadge');
+        } else if (userIsManager) {
+          roleBadge.textContent = t('roleManagerBadge');
+        } else {
+          roleBadge.textContent = t('roleMemberBadge');
+        }
+      } else {
+        banner.classList.remove('hidden');
+        addExpenseBtn.classList.add('opacity-60');
+        addMemberBtn.classList.add('opacity-60');
+        roleBadge.classList.add('hidden');
+      }
+
+      if (userIsManager) {
+        manageGroupBtn.classList.remove('hidden');
+        manageGroupBtn.classList.add('inline-flex');
+      } else {
+        manageGroupBtn.classList.add('hidden');
+        manageGroupBtn.classList.remove('inline-flex');
+      }
+
+      document.getElementById('groupTitle').textContent = currentRoom.name;
+      document.getElementById('groupCurrencyBadge').textContent = `${curr} (${getCurrencyCode(curr)})`;
+
+      document.getElementById('groupMembersBar').innerHTML = currentRoom.members.map(m => {
+        const isMgrMember = managers.includes(m.trim().toLowerCase());
+        return `
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300">
+            <span class="w-4 h-4 rounded-full bg-indigo-500/20 text-indigo-600 dark:text-indigo-300 text-[10px] font-bold flex items-center justify-center">${escapeHtml(m.charAt(0).toUpperCase())}</span>
+            ${escapeHtml(m)}
+            ${isMgrMember ? `<span title="${t('roleManagerBadge')}" class="text-[10px] text-violet-600 dark:text-violet-400">🛡️</span>` : ''}
+          </span>
+        `;
+      }).join('');
+
+      const { balances, settlements, totalSpend, regularExpenseCount } = computeBalancesAndDebts(currentRoom);
+
+      document.getElementById('metricTotalSpend').textContent = formatMoney(totalSpend, curr);
+      document.getElementById('metricExpenseCount').textContent = t('expensesLoggedCount', { n: regularExpenseCount });
+      const avg = currentRoom.members.length ? totalSpend / currentRoom.members.length : 0;
+      document.getElementById('metricAvgPerson').textContent = formatMoney(avg, curr);
+      document.getElementById('metricMemberCount').textContent = t('acrossMembersCount', { n: currentRoom.members.length });
+
+      const statusEl = document.getElementById('metricSettlementCount');
+      if (settlements.length === 0) {
+        statusEl.textContent = t('allSettled');
+        statusEl.className = "text-2xl font-extrabold mt-1 text-emerald-600 dark:text-emerald-400";
+      } else {
+        statusEl.textContent = t('transfersCount', { n: settlements.length });
+        statusEl.className = "text-2xl font-extrabold mt-1 text-amber-600 dark:text-amber-400";
+      }
+
+      const settlementsEl = document.getElementById('settlementsList');
+      if (settlements.length === 0) {
+        settlementsEl.innerHTML = `
+          <div class="text-center py-6 px-4 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/60 dark:border-emerald-800/50">
+            <div class="text-2xl mb-1">🎉</div>
+            <div class="text-sm font-semibold text-emerald-800 dark:text-emerald-300">${t('noDebtsMessage')}</div>
+          </div>
+        `;
+      } else {
+        settlementsEl.innerHTML = settlements.map(s => `
+          <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80">
+            <div class="text-sm">
+              <span class="font-bold text-slate-900 dark:text-white">${escapeHtml(s.from)}</span>
+              <span class="text-slate-400 mx-1">${t('paysLabel')}</span>
+              <span class="font-bold text-slate-900 dark:text-white">${escapeHtml(s.to)}</span>
+              <div class="text-xs font-extrabold text-indigo-600 dark:text-indigo-400 mt-0.5">${formatMoney(s.amount, curr)}</div>
+            </div>
+            ${isSignedIn ? `
+              <button onclick="recordSettlement(${jsArg(s.from)}, ${jsArg(s.to)}, ${s.amount})"
+                class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition shrink-0">
+                ${t('settleUpBtn')}
+              </button>
+            ` : ''}
+          </div>
+        `).join('');
+      }
+
+      const balancesEl = document.getElementById('memberBalancesList');
+      balancesEl.innerHTML = currentRoom.members.map(m => {
+        const bal = Math.round((balances[m] || 0) * 100) / 100;
+        let badgeClass = "text-slate-500 bg-slate-100 dark:bg-slate-800";
+        let label = t('settledLabel');
+        if (bal > 0.009) {
+          badgeClass = "text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/80";
+          label = `${t('getsBackLabel')} ${formatMoney(bal, curr)}`;
+        } else if (bal < -0.009) {
+          badgeClass = "text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/80";
+          label = `${t('owesLabel')} ${formatMoney(Math.abs(bal), curr)}`;
+        }
+        return `
+          <div class="flex items-center justify-between text-sm">
+            <span class="font-medium text-slate-700 dark:text-slate-300">${escapeHtml(m)}</span>
+            <span class="px-2.5 py-1 rounded-lg text-xs font-bold ${badgeClass}">${label}</span>
+          </div>
+        `;
+      }).join('');
+
+      const query = document.getElementById('expenseSearch').value.trim().toLowerCase();
+      const catFilter = document.getElementById('categoryFilter').value;
+      const expenses = [...(currentRoom.expenses || [])].reverse().filter(exp => {
+        if (catFilter !== 'all' && exp.category !== catFilter) return false;
+        if (query && !exp.title.toLowerCase().includes(query) && !exp.paidBy.toLowerCase().includes(query)) return false;
+        return true;
+      });
+
+      const feedEl = document.getElementById('expensesFeed');
+      if (expenses.length === 0) {
+        feedEl.innerHTML = `
+          <div class="text-center py-12 px-4 border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-2xl">
+            <div class="text-3xl mb-2">🧾</div>
+            <p class="text-sm font-semibold text-slate-600 dark:text-slate-300">${t('noActivityTitle')}</p>
+            <p class="text-xs text-slate-400 mt-1">${t('noActivitySub')}</p>
+          </div>
+        `;
+        return;
+      }
+
+      feedEl.innerHTML = expenses.map(exp => {
+        const icon = CATEGORY_ICONS[exp.category] || '🧾';
+        const isSettle = exp.isSettlement;
+        const splitMembers = Object.keys(exp.splits || {});
+        const receiver = splitMembers[0] || '';
+        const hasForeignCurrency = exp.originalCurrency && exp.originalCurrency !== curr && exp.originalAmount;
+        const foreignSubtitle = hasForeignCurrency
+          ? `<div class="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 mt-0.5">${formatMoney(exp.originalAmount, exp.originalCurrency)} @ ${exp.exchangeRate}</div>`
+          : '';
+
+        const creatorName = exp.createdBy || exp.addedBy || '';
+        const createdTimeStr = formatTimestamp(exp.createdAt);
+        const editorName = exp.updatedBy || '';
+        const editedTimeStr = formatTimestamp(exp.updatedAt);
+
+        const auditParts = [];
+        if (creatorName || createdTimeStr) {
+          auditParts.push(t('createdMeta', {
+            user: creatorName ? `<strong>${escapeHtml(creatorName)}</strong>` : '—',
+            time: createdTimeStr || formatDisplayDate(exp.date)
+          }));
+        }
+        if (exp.updatedAt && (editorName || editedTimeStr)) {
+          auditParts.push(t('editedMeta', {
+            user: editorName ? `<strong>${escapeHtml(editorName)}</strong>` : '—',
+            time: editedTimeStr
+          }));
+        }
+        const auditHtml = auditParts.length
+          ? `<div class="text-[11px] text-slate-400 dark:text-slate-500 mt-1 flex flex-wrap gap-x-2.5 gap-y-0.5">${auditParts.map(p => `<span>${p}</span>`).join('')}</div>`
+          : '';
+
+        const historyOpen = expandedHistory.has(exp.id);
+        const canModify = isSignedIn && canModifyExpense(exp);
+        return `
+          <div>
+          <div class="group flex items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50/80 hover:bg-slate-100/80 dark:bg-slate-800/40 dark:hover:bg-slate-800/80 border border-slate-200/70 dark:border-slate-800 transition">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-xl ${isSettle ? 'bg-emerald-100 dark:bg-emerald-950' : 'bg-white dark:bg-slate-800'} border border-slate-200/70 dark:border-slate-700 flex items-center justify-center text-lg shrink-0">
+                ${icon}
+              </div>
+              <div class="min-w-0">
+                <div class="font-bold text-sm text-slate-900 dark:text-white truncate">
+                  ${isSettle ? t('settlementPaymentTitle') : escapeHtml(exp.title)}
+                </div>
+                <div class="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                  ${isSettle
+                    ? `${t('paidToText', { from: `<strong>${escapeHtml(exp.paidBy)}</strong>`, to: `<strong>${escapeHtml(receiver)}</strong>` })} • ${formatDisplayDate(exp.date)}`
+                    : `${t('paidByText', { name: `<strong>${escapeHtml(exp.paidBy)}</strong>` })} • ${t('splitWaysText', { n: splitMembers.length })} • ${formatDisplayDate(exp.date)}`
+                  }
+                </div>
+                ${auditHtml}
+                <button type="button" onclick="toggleExpenseHistory(${jsArg(exp.id)})"
+                  class="mt-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+                  🕘 ${historyOpen ? t('historyHide') : t('historyBtn')}
+                </button>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-3 shrink-0">
+              <div class="text-right">
+                <div class="font-extrabold text-sm ${isSettle ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-900 dark:text-white'}">
+                  ${formatMoney(exp.amount, curr)}
+                </div>
+                ${foreignSubtitle}
+                <div class="text-[11px] text-slate-400">${escapeHtml(getCategoryLabel(exp.category))}</div>
+              </div>
+
+              ${canModify ? `
+                <div class="flex items-center gap-1 opacity-80 sm:opacity-0 group-hover:opacity-100 transition">
+                  ${!isSettle ? `
+                    <button onclick="openExpenseModal(${jsArg(exp.id)})" title="${t('editTitle')}" class="p-1.5 rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-500 hover:text-indigo-600">
+                      ✏️
+                    </button>
+                  ` : ''}
+                  <button onclick="deleteExpense(${jsArg(exp.id)})" title="${t('deleteTitle')}" class="p-1.5 rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-500 hover:text-rose-600">
+                    🗑️
+                  </button>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+          <div data-hist-id="${escapeHtml(exp.id)}" class="${historyOpen ? '' : 'hidden'} mt-1 ml-4 pl-3 border-l-2 border-slate-200 dark:border-slate-700 py-1">${historyOpen ? renderHistoryInner(exp.id) : ''}</div>
+          </div>
+        `;
+      }).join('');
+
+      // Load history lazily, only for rows the user has opened
+      expandedHistory.forEach(id => ensureHistoryLoaded(id));
+    };
+
+    // --- Expense Modal & Multi-Currency Splitting Logic ---
+    function getExpenseCurrency() {
+      return document.getElementById('expCurrency').value || currentRoom.currency;
+    }
+
+    function getExpenseExchangeRate() {
+      const expCurr = getExpenseCurrency();
+      if (!currentRoom || expCurr === currentRoom.currency) return 1;
+      const rate = parseFloat(document.getElementById('expExchangeRate').value);
+      return (!isNaN(rate) && rate > 0) ? rate : 0;
+    }
+
+    window.handleExpenseCurrencyChange = async function(presetRate = null, rateSource = null) {
+      if (!currentRoom) return;
+      const groupCurr = currentRoom.currency;
+      const expCurr = getExpenseCurrency();
+      const fxBox = document.getElementById('fxRateBox');
+      const rateInput = document.getElementById('expExchangeRate');
+      const statusEl = document.getElementById('fxRateStatus');
+
+      if (expCurr === groupCurr) {
+        fxBox.classList.add('hidden');
+        rateInput.value = '1';
+        updateConversionPreview();
+        renderSplitDetails();
+        return;
+      }
+
+      fxBox.classList.remove('hidden');
+      document.getElementById('fxRateTitle').textContent = t('exchangeRateTitle');
+      document.getElementById('fxUnitPrefix').textContent = `1 ${getCurrencyCode(expCurr)} =`;
+      document.getElementById('fxUnitSuffix').textContent = getCurrencyCode(groupCurr);
+
+      if (presetRate !== null) {
+        rateInput.value = presetRate;
+        statusEl.textContent = rateSource || t('savedRateStatus');
+        updateConversionPreview();
+        renderSplitDetails();
+        return;
+      }
+
+      statusEl.textContent = t('fetchingRateStatus');
+      const { rate, source } = await fetchExchangeRate(expCurr, groupCurr);
+      if (getExpenseCurrency() === expCurr) {
+        rateInput.value = rate;
+        statusEl.textContent = source === 'live' ? t('liveRateStatus') : t('defaultRateStatus');
+        updateConversionPreview();
+        renderSplitDetails();
+      }
+    };
+
+    window.updateConversionPreview = function() {
+      if (!currentRoom) return;
+      const expCurr = getExpenseCurrency();
+      const groupCurr = currentRoom.currency;
+      if (expCurr === groupCurr) return;
+      const rawAmt = parseFloat(document.getElementById('expAmount').value) || 0;
+      const rate = getExpenseExchangeRate();
+      const converted = rawAmt * rate;
+      document.getElementById('fxConvertedPreview').textContent = `≈ ${formatMoney(converted, groupCurr)}`;
+    };
+
+    window.openExpenseModal = async function(editId = null) {
+      if (!requireSignedIn()) return;
+      const modal = document.getElementById('expenseModal');
+      document.getElementById('editingExpenseId').value = editId || '';
+      document.getElementById('splitValidationMsg').classList.add('hidden');
+
+      const paidBySelect = document.getElementById('expPaidBy');
+      paidBySelect.innerHTML = currentRoom.members.map(m =>
+        `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`
+      ).join('');
+
+      if (editId) {
+        const exp = currentRoom.expenses.find(x => x.id === editId);
+        if (!exp) return;
+        if (!canModifyExpense(exp)) {
+          showToast(t('toastNotAllowedExpense'), "🔒");
+          return;
+        }
+        document.getElementById('expenseModalTitle').textContent = t('editExpenseModalTitle');
+        document.getElementById('saveExpenseBtn').textContent = t('updateExpenseBtn');
+        document.getElementById('expTitle').value = exp.title;
+
+        const expCurr = exp.originalCurrency || currentRoom.currency;
+        const expAmt = exp.originalAmount !== undefined ? exp.originalAmount : exp.amount;
+        document.getElementById('expCurrency').value = expCurr;
+        document.getElementById('expAmount').value = expAmt;
+        document.getElementById('expDate').value = exp.date;
+        document.getElementById('expPaidBy').value = exp.paidBy;
+        document.getElementById('expCategory').value = exp.category;
+
+        await handleExpenseCurrencyChange(
+          expCurr !== currentRoom.currency ? (exp.exchangeRate || getFallbackRate(expCurr, currentRoom.currency)) : 1,
+          t('savedRateStatus')
+        );
+
+        const mode = exp.splitMode || 'equal';
+        setSplitMode(mode, exp.originalSplits || exp.splits);
+      } else {
+        document.getElementById('expenseModalTitle').textContent = t('addExpenseModalTitle');
+        document.getElementById('saveExpenseBtn').textContent = t('saveExpenseBtn');
+        document.getElementById('expTitle').value = '';
+        document.getElementById('expCurrency').value = currentRoom.currency;
+        document.getElementById('expAmount').value = '';
+        document.getElementById('expDate').value = new Date().toISOString().split('T')[0];
+        document.getElementById('expCategory').value = 'Food & Drinks';
+
+        if (currentUser) {
+          const matchedMember = currentRoom.members.find(m => m.toLowerCase() === currentUser.username.toLowerCase());
+          if (matchedMember) paidBySelect.value = matchedMember;
+        }
+
+        await handleExpenseCurrencyChange();
+        setSplitMode('equal');
+      }
+
+      modal.classList.remove('hidden');
+    };
+
+    window.closeExpenseModal = function() {
+      document.getElementById('expenseModal').classList.add('hidden');
+    };
+
+    window.setSplitMode = function(mode, existingSplits = null) {
+      currentSplitMode = mode;
+      ['equal', 'selected', 'exact'].forEach(m => {
+        const btn = document.getElementById(`tabSplit${m.charAt(0).toUpperCase() + m.slice(1)}`);
+        if (m === mode) {
+          btn.className = "py-1.5 px-2 rounded-lg text-xs font-semibold bg-white dark:bg-slate-700 shadow-sm text-indigo-600 dark:text-indigo-300 transition";
+        } else {
+          btn.className = "py-1.5 px-2 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 transition";
+        }
+      });
+      renderSplitDetails(existingSplits);
+    };
+
+    function renderSplitDetails(existingSplits = null) {
+      const container = document.getElementById('splitDetailsContainer');
+      const members = currentRoom.members;
+      const expCurr = getExpenseCurrency();
+      const total = parseFloat(document.getElementById('expAmount').value) || 0;
+
+      if (currentSplitMode === 'equal') {
+        const perPerson = members.length ? total / members.length : 0;
+        container.innerHTML = `
+          <div class="text-xs text-slate-500 dark:text-slate-400 mb-2">${t('splitEquallyAmongAll', { n: members.length })}</div>
+          ${members.map(m => `
+            <div class="flex justify-between text-xs py-1 border-b border-slate-200/50 dark:border-slate-700/50 last:border-0">
+              <span class="font-medium">${escapeHtml(m)}</span>
+              <span class="font-bold text-slate-700 dark:text-slate-200">${formatMoney(perPerson, expCurr)}</span>
+            </div>
+          `).join('')}
+        `;
+      } else if (currentSplitMode === 'selected') {
+        const preselected = existingSplits ? Object.keys(existingSplits) : members;
+        container.innerHTML = members.map(m => {
+          const checked = preselected.includes(m) ? 'checked' : '';
+          return `
+            <label class="flex items-center justify-between text-xs py-1.5 cursor-pointer">
+              <span class="flex items-center gap-2 font-medium">
+                <input type="checkbox" value="${escapeHtml(m)}" ${checked} onchange="updateSplitPreview()"
+                  class="split-member-checkbox rounded text-indigo-600 focus:ring-indigo-500" />
+                ${escapeHtml(m)}
+              </span>
+              <span class="selected-share-amount font-bold text-slate-500">0.00</span>
+            </label>
+          `;
+        }).join('');
+        updateSplitPreview();
+      } else if (currentSplitMode === 'exact') {
+        container.innerHTML = `
+          <div class="flex justify-between items-center text-xs text-slate-500 mb-2">
+            <span>${t('enterExactShares', { curr: expCurr, total: formatMoney(total, expCurr) })}</span>
+          </div>
+          ${members.map(m => {
+            const val = existingSplits && existingSplits[m] !== undefined ? existingSplits[m] : '';
+            return `
+              <div class="flex items-center justify-between gap-2 text-xs py-1">
+                <span class="font-medium">${escapeHtml(m)}</span>
+                <div class="flex items-center gap-1">
+                  <span class="text-slate-400">${expCurr}</span>
+                  <input type="number" step="0.01" min="0" data-member="${escapeHtml(m)}" value="${val}" placeholder="0.00"
+                    oninput="updateSplitPreview()"
+                    class="exact-share-input w-24 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-right font-semibold" />
+                </div>
+              </div>
+            `;
+          }).join('')}
+          <div id="exactRemainingIndicator" class="text-right text-xs font-bold pt-1 text-slate-500"></div>
+        `;
+        updateSplitPreview();
+      }
+    }
+
+    window.updateSplitPreview = function() {
+      if (!currentRoom) return;
+      const expCurr = getExpenseCurrency();
+      const total = parseFloat(document.getElementById('expAmount').value) || 0;
+
+      if (currentSplitMode === 'equal') {
+        renderSplitDetails();
+      } else if (currentSplitMode === 'selected') {
+        const checkboxes = Array.from(document.querySelectorAll('.split-member-checkbox'));
+        const checkedCount = checkboxes.filter(cb => cb.checked).length;
+        const share = checkedCount > 0 ? total / checkedCount : 0;
+        checkboxes.forEach(cb => {
+          const label = cb.closest('label').querySelector('.selected-share-amount');
+          label.textContent = cb.checked ? formatMoney(share, expCurr) : formatMoney(0, expCurr);
+        });
+      } else if (currentSplitMode === 'exact') {
+        const inputs = Array.from(document.querySelectorAll('.exact-share-input'));
+        const sum = inputs.reduce((acc, inp) => acc + (parseFloat(inp.value) || 0), 0);
+        const diff = Math.round((total - sum) * 100) / 100;
+        const ind = document.getElementById('exactRemainingIndicator');
+        if (ind) {
+          if (Math.abs(diff) < 0.01) {
+            ind.textContent = t('exactMatchLabel');
+            ind.className = "text-right text-xs font-bold pt-1 text-emerald-600 dark:text-emerald-400";
+          } else if (diff > 0) {
+            ind.textContent = `${t('remainingLabel')} ${formatMoney(diff, expCurr)}`;
+            ind.className = "text-right text-xs font-bold pt-1 text-amber-600 dark:text-amber-400";
+          } else {
+            ind.textContent = `${t('overByLabel')} ${formatMoney(Math.abs(diff), expCurr)}`;
+            ind.className = "text-right text-xs font-bold pt-1 text-rose-500";
+          }
+        }
+      }
+    };
+
+    window.handleSaveExpense = async function(e) {
+      e.preventDefault();
+      if (!requireSignedIn()) return;
+      const editId = document.getElementById('editingExpenseId').value;
+      const title = document.getElementById('expTitle').value.trim();
+      const expCurr = getExpenseCurrency();
+      const groupCurr = currentRoom.currency;
+      const originalAmount = Math.round((parseFloat(document.getElementById('expAmount').value) || 0) * 100) / 100;
+      const date = document.getElementById('expDate').value;
+      const paidBy = document.getElementById('expPaidBy').value;
+      const category = document.getElementById('expCategory').value;
+
+      if (originalAmount <= 0 || !title) return;
+
+      const rate = expCurr === groupCurr ? 1 : getExpenseExchangeRate();
+      if (rate <= 0) {
+        showToast(t('toastValidExchangeRate'), "⚠️");
+        return;
+      }
+
+      const originalSplits = {};
+      if (currentSplitMode === 'equal') {
+        const n = currentRoom.members.length;
+        const base = Math.floor((originalAmount / n) * 100) / 100;
+        let remainder = Math.round((originalAmount - base * n) * 100);
+        currentRoom.members.forEach((m) => {
+          originalSplits[m] = Math.round((base + (remainder > 0 ? 0.01 : 0)) * 100) / 100;
+          if (remainder > 0) remainder--;
+        });
+      } else if (currentSplitMode === 'selected') {
+        const selected = Array.from(document.querySelectorAll('.split-member-checkbox'))
+          .filter(cb => cb.checked)
+          .map(cb => cb.value);
+        if (selected.length === 0) {
+          showToast(t('toastSelectOneFriend'), "⚠️");
+          return;
+        }
+        const n = selected.length;
+        const base = Math.floor((originalAmount / n) * 100) / 100;
+        let remainder = Math.round((originalAmount - base * n) * 100);
+        selected.forEach(m => {
+          originalSplits[m] = Math.round((base + (remainder > 0 ? 0.01 : 0)) * 100) / 100;
+          if (remainder > 0) remainder--;
+        });
+      } else if (currentSplitMode === 'exact') {
+        const inputs = Array.from(document.querySelectorAll('.exact-share-input'));
+        let sum = 0;
+        inputs.forEach(inp => {
+          const val = Math.round((parseFloat(inp.value) || 0) * 100) / 100;
+          if (val > 0) {
+            originalSplits[inp.dataset.member] = val;
+            sum += val;
+          }
+        });
+        if (Math.abs(sum - originalAmount) > 0.01) {
+          showToast(t('toastExactMismatch', {
+            sum: formatMoney(sum, expCurr),
+            total: formatMoney(originalAmount, expCurr)
+          }), "⚠️");
+          return;
+        }
+      }
+
+      const groupAmount = expCurr === groupCurr
+        ? originalAmount
+        : Math.round(originalAmount * rate * 100) / 100;
+
+      const groupSplits = {};
+      if (expCurr === groupCurr) {
+        Object.assign(groupSplits, originalSplits);
+      } else {
+        const entries = Object.entries(originalSplits);
+        let allocated = 0;
+        entries.forEach(([member, origShare], idx) => {
+          if (idx === entries.length - 1) {
+            groupSplits[member] = Math.round((groupAmount - allocated) * 100) / 100;
+          } else {
+            const convertedShare = Math.round(origShare * rate * 100) / 100;
+            groupSplits[member] = convertedShare;
+            allocated = Math.round((allocated + convertedShare) * 100) / 100;
+          }
+        });
+      }
+
+      const nowMs = Date.now();
+      const actor = currentUser ? currentUser.username : '';
+
+      const existingExp = editId ? (currentRoom.expenses || []).find(x => x.id === editId) : null;
+      let expenseObj;
+      if (editId) {
+        expenseObj = {
+          ...(existingExp || {}),
+          id: editId,
+          title,
+          amount: groupAmount,
+          originalAmount,
+          originalCurrency: expCurr,
+          exchangeRate: rate,
+          date,
+          paidBy,
+          category,
+          splitMode: currentSplitMode,
+          splits: groupSplits,
+          originalSplits,
+          createdBy: (existingExp && (existingExp.createdBy || existingExp.addedBy)) || actor,
+          createdAt: (existingExp && existingExp.createdAt) || nowMs,
+          updatedBy: actor,
+          updatedAt: nowMs,
+          isSettlement: false
+        };
+      } else {
+        expenseObj = {
+          id: `exp_${nowMs}_${Math.random().toString(36).slice(2, 6)}`,
+          title,
+          amount: groupAmount,
+          originalAmount,
+          originalCurrency: expCurr,
+          exchangeRate: rate,
+          date,
+          paidBy,
+          category,
+          splitMode: currentSplitMode,
+          splits: groupSplits,
+          originalSplits,
+          createdBy: actor,
+          createdAt: nowMs,
+          updatedBy: null,
+          updatedAt: null,
+          isSettlement: false
+        };
+      }
+
+      const submitBtn = e && e.target ? e.target.querySelector('button[type="submit"]') : null;
+      if (submitBtn) submitBtn.disabled = true;
+      let saved = false;
+      try {
+        saved = await saveExpense(expenseObj);
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
+      if (!saved) return;
+      showToast(editId ? t('toastExpenseUpdated') : t('toastExpenseAdded'));
+      closeExpenseModal();
+      renderDashboard();
+    };
+
+    window.recordSettlement = async function(from, to, amount) {
+      if (!requireSignedIn()) return;
+      const nowMs = Date.now();
+      const actor = currentUser ? currentUser.username : '';
+      const settlementObj = {
+        id: `settle_${nowMs}`,
+        title: `Settlement: ${from} to ${to}`,
+        amount: Math.round(amount * 100) / 100,
+        originalAmount: Math.round(amount * 100) / 100,
+        originalCurrency: currentRoom.currency,
+        exchangeRate: 1,
+        date: new Date().toISOString().split('T')[0],
+        paidBy: from,
+        category: 'Settlement',
+        splitMode: 'exact',
+        splits: { [to]: Math.round(amount * 100) / 100 },
+        originalSplits: { [to]: Math.round(amount * 100) / 100 },
+        createdBy: actor,
+        createdAt: nowMs,
+        updatedBy: null,
+        updatedAt: null,
+        isSettlement: true
+      };
+      const saved = await saveExpense(settlementObj);
+      if (!saved) return;
+      renderDashboard();
+      showToast(t('toastSettlementRecorded', { from, to }), "🤝");
+    };
+
+    window.deleteExpense = async function(id) {
+      if (!requireSignedIn()) return;
+      if (!confirm(t('confirmDeleteEntry'))) return;
+      const deleted = await deleteExpenseFromRoom(id);
+      if (!deleted) return;
+      renderDashboard();
+      showToast(t('toastEntryDeleted'), "🗑️");
+    };
+
+    // --- Boot App ---
+    (async function boot() {
+      applyStaticTranslations();
+      // Remove leftovers of the old browser-side login (saved session, cached password hashes)
+      localStorage.removeItem('splitmate_user');
+      localStorage.removeItem('splitmate_users_local');
+      await initCloud();
+
+      // Drop recent groups that no longer exist in the cloud
+      if (cloudReady && db) {
+        const recents = JSON.parse(localStorage.getItem('splitmate_recents') || '[]');
+        for (const r of recents) {
+          await loadRoomByCode(r.code, { withExpenses: false });
+        }
+      }
+      renderDraftMembers();
+      renderRecentRooms();
+
+      const params = new URLSearchParams(window.location.search);
+      const roomCode = params.get('room');
+      if (roomCode) {
+        const room = await loadRoomByCode(roomCode);
+        if (room) {
+          openRoom(room);
+        } else {
+          showToast(t('toastGroupNotFound'), "⚠️");
+        }
+      }
+    })();
+  </script>
+</body>
+</html>
