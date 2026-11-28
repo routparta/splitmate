@@ -4656,10 +4656,10 @@
           && String(receiverName).toLowerCase() === String(currentUser.username).toLowerCase();
         return `
           <div>
-          <div class="group flex items-center gap-2 sm:gap-3 p-2.5 sm:p-3.5 rounded-xl bg-slate-50/80 hover:bg-slate-100/80 dark:bg-slate-800/40 dark:hover:bg-slate-800/80 border border-slate-200/70 dark:border-slate-800 transition">
+          <div class="group relative flex items-center gap-2 sm:gap-3 p-2.5 sm:p-3.5 pr-12 sm:pr-14 rounded-xl bg-slate-50/80 hover:bg-slate-100/80 dark:bg-slate-800/40 dark:hover:bg-slate-800/80 border border-slate-200/70 dark:border-slate-800 transition">
             <button type="button" aria-label="${escapeHtml(exp.title || getCategoryLabel(exp.category))}" aria-expanded="${historyOpen}"
               onclick="toggleExpenseHistory(${jsArg(exp.id)})"
-              class="flex flex-1 min-w-0 items-center justify-between gap-2 sm:gap-3 text-left rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
+              class="flex flex-1 min-w-0 items-center justify-between gap-2 sm:gap-3 pr-0 group-hover:-translate-x-10 sm:group-hover:-translate-x-12 transition-transform duration-200 text-left rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
               <span class="flex items-center gap-2 sm:gap-3 min-w-0">
                 ${profileAvatarHtml(exp.paidBy, 'w-8 h-8 sm:w-10 sm:h-10')}
                 <span class="min-w-0 leading-tight">
@@ -4695,7 +4695,7 @@
               </button>
             ` : ''}
             ${canModify ? `
-              <div class="flex items-center gap-1 opacity-80 sm:opacity-0 group-hover:opacity-100 transition">
+              <div class="absolute right-2.5 sm:right-3.5 top-1/2 -translate-y-1/2 flex items-center gap-1 opacity-100 sm:opacity-0 group-hover:opacity-100 transition-opacity duration-150">
                 ${!isSettle ? `
                   <button onclick="openExpenseModal(${jsArg(exp.id)})" title="${t('editTitle')}" class="p-1.5 rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-500 hover:text-indigo-600">
                     ✏️
