@@ -32,6 +32,16 @@
     body { font-family: 'Inter', sans-serif; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .expense-row-actions { opacity: 1; }
+    @media (hover: hover) and (pointer: fine) {
+      .expense-row-actions { opacity: 0; }
+      .expense-row:hover .expense-row-actions,
+      .expense-row:focus-within .expense-row-actions { opacity: 1; }
+      .expense-row.has-delete-only:hover .expense-row-amount,
+      .expense-row.has-delete-only:focus-within .expense-row-amount { transform: translateX(-2rem); }
+      .expense-row.has-edit-delete:hover .expense-row-amount,
+      .expense-row.has-edit-delete:focus-within .expense-row-amount { transform: translateX(-4rem); }
+    }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200">
@@ -4568,10 +4578,14 @@
       } else {
         settlementsEl.innerHTML = settlements.map(s => `
           <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80">
-            <div class="text-sm">
-              <span class="font-bold text-slate-900 dark:text-white">${escapeHtml(s.from)}</span>
-              <span class="text-slate-400 mx-1">${t('paysLabel')}</span>
-              <span class="font-bold text-slate-900 dark:text-white">${escapeHtml(s.to)}</span>
+            <div class="min-w-0 text-sm">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                ${profileAvatarHtml(s.from, 'w-7 h-7')}
+                <span class="font-bold text-slate-900 dark:text-white">${escapeHtml(s.from)}</span>
+                <span class="text-slate-400">${t('paysLabel')}</span>
+                ${profileAvatarHtml(s.to, 'w-7 h-7')}
+                <span class="font-bold text-slate-900 dark:text-white">${escapeHtml(s.to)}</span>
+              </div>
               <div class="text-xs font-extrabold text-indigo-600 dark:text-indigo-400 mt-0.5">${formatMoney(s.amount, s.currency)}</div>
             </div>
             ${isSignedIn && ([String(s.from).toLowerCase(), String(s.to).toLowerCase()].includes(String(currentUser.username).toLowerCase())) ? `
@@ -4595,8 +4609,11 @@
             : 'text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/80'}">${positive ? t('getsBackLabel') : t('owesLabel')} ${formatMoney(Math.abs(balance), currency)}</span>`];
         });
         return `
-          <div class="flex items-center justify-between text-sm">
-            <span class="font-medium text-slate-700 dark:text-slate-300">${escapeHtml(m)}</span>
+          <div class="flex items-center justify-between gap-2 text-sm">
+            <span class="flex items-center gap-2 min-w-0 font-medium text-slate-700 dark:text-slate-300">
+              ${profileAvatarHtml(m, 'w-6 h-6')}
+              <span class="truncate">${escapeHtml(m)}</span>
+            </span>
             <span class="flex flex-wrap justify-end gap-1">${memberBalances.length ? memberBalances.join('') : `<span class="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-500 bg-slate-100 dark:bg-slate-800">${t('settledLabel')}</span>`}</span>
           </div>
         `;
@@ -4650,8 +4667,8 @@
 
         const historyOpen = expandedHistory.has(exp.id);
         const canModify = isSignedIn && canModifyExpense(exp);
-        const amountHoverShift = canModify && !isSettle
-          ? 'group-hover:-translate-x-6 sm:group-hover:-translate-x-8'
+        const expenseActionLayout = canModify
+          ? (isSettle ? 'has-delete-only pr-12' : 'has-edit-delete pr-20')
           : '';
         const splitTooltip = expenseSplitTooltip(exp, displayValues);
         const pendingSettlement = exp.isSettlement && exp.settlementStatus === 'pending';
@@ -4661,7 +4678,7 @@
           && String(receiverName).toLowerCase() === String(currentUser.username).toLowerCase();
         return `
           <div>
-          <div class="group relative flex items-center gap-2 sm:gap-3 p-2.5 sm:p-3.5 pr-12 sm:pr-14 rounded-xl bg-slate-50/80 hover:bg-slate-100/80 dark:bg-slate-800/40 dark:hover:bg-slate-800/80 border border-slate-200/70 dark:border-slate-800 transition">
+          <div class="group expense-row ${expenseActionLayout} relative flex items-center gap-2 sm:gap-3 p-2.5 sm:p-3.5 sm:pr-3 rounded-xl bg-slate-50/80 hover:bg-slate-100/80 dark:bg-slate-800/40 dark:hover:bg-slate-800/80 border border-slate-200/70 dark:border-slate-800 transition">
             <button type="button" aria-label="${escapeHtml(exp.title || getCategoryLabel(exp.category))}" aria-expanded="${historyOpen}"
               onclick="toggleExpenseHistory(${jsArg(exp.id)})"
               class="flex flex-1 min-w-0 items-center justify-between gap-2 sm:gap-3 pr-0 transition-transform duration-200 text-left rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
@@ -4681,7 +4698,7 @@
                 </span>
               </span>
 
-              <span class="text-right shrink-0 ${amountHoverShift} transition-transform duration-200" ${splitTooltip ? `title="${escapeHtml(splitTooltip)}"` : ''}>
+              <span class="expense-row-amount text-right shrink-0 transition-transform duration-200" ${splitTooltip ? `title="${escapeHtml(splitTooltip)}"` : ''}>
                 <span class="block font-extrabold text-[13px] sm:text-sm ${isSettle ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-900 dark:text-white'}">
                   ${formatMoney(displayValues.amount, displayValues.currency)}
                 </span>
@@ -4700,7 +4717,7 @@
               </button>
             ` : ''}
             ${canModify ? `
-              <div class="absolute right-2.5 sm:right-3.5 top-1/2 -translate-y-1/2 flex items-center gap-1 opacity-100 sm:opacity-0 group-hover:opacity-100 transition-opacity duration-150">
+              <div class="expense-row-actions absolute right-2.5 sm:right-3.5 top-1/2 -translate-y-1/2 flex items-center gap-1 transition-opacity duration-150">
                 ${!isSettle ? `
                   <button onclick="openExpenseModal(${jsArg(exp.id)})" title="${t('editTitle')}" class="p-1.5 rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-500 hover:text-indigo-600">
                     ✏️
