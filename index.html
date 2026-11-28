@@ -36,8 +36,8 @@
 </head>
 <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200">
 
-  <!-- Hidden File Input for JSON backups and settlement CSV imports -->
-  <input type="file" id="importFileInput" accept=".json,.csv,application/json,text/csv" class="hidden" onchange="handleImportFile(event)" />
+  <!-- Hidden File Input for ZIP/JSON backups and settlement CSV imports -->
+  <input type="file" id="importFileInput" accept=".zip,.json,.csv,application/zip,application/json,text/csv" class="hidden" onchange="handleImportFile(event)" />
 
   <!-- Top Navbar -->
   <header class="sticky top-0 z-30 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
@@ -868,6 +868,7 @@
       arrayUnion,
       arrayRemove
     } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+    import JSZip from "https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm";
 
     const firebaseConfig = {
       apiKey: "AIzaSyD4g6UIsqaR-Ca3uFF97I2j3LrJ6PBY-0k",
@@ -917,8 +918,8 @@
         createGroupBtn: "Create Group & Get Link",
         creatingBtn: "Creating...",
         joinExistingTitle: "Join Existing Group",
-        importBackupBtn: "Import JSON Backup / Settlement CSV",
-        joinExistingDesc: "Enter the 6-character room code shared by your friend, restore a JSON backup, or create a group from a settlement CSV.",
+        importBackupBtn: "Import Backup / Settlement CSV",
+        joinExistingDesc: "Enter the 6-character room code shared by your friend, restore a ZIP backup (including expense history), or create a group from a settlement CSV.",
         roomCodePlaceholder: "e.g. X7K9P2",
         joinBtn: "Join",
         recentGroupsTitle: "Your Recent Groups",
@@ -1172,6 +1173,7 @@
         toastCloudReadFailed: "Could not reach the cloud database. Showing the offline copy if there is one.",
         confirmDeleteEntry: "Delete this entry?",
         toastBackupExported: "Backup exported ({file})",
+        exportHistoryLoading: "Loading expense history for backup…",
         toastCsvExported: "CSV exported ({file})",
         toastExportFailed: "Could not save the export.",
         exportFileNamePrompt: "Enter the export file name:",
@@ -1179,7 +1181,8 @@
         toastInvalidSettlementCsv: "Invalid settlement CSV. Please use a SplitMate settlement CSV export.",
         toastExpenseVerifyFailed: "The save was sent, but verification could not confirm it. Refresh the group before trying again.",
         toastBackupImported: "Imported group “{name}”!",
-        toastInvalidBackup: "Invalid backup file. Please select a valid SplitMate .json file.",
+        toastInvalidBackup: "Invalid backup file. Please select a valid SplitMate .zip or .json file.",
+        importGroupNamePrompt: "Choose a name for the imported group. Imported history entries will show you and the import time, as required by Firebase security rules:",
         confirmOverwriteImport: "Group “{name}” ({code}) already exists. Overwrite it with the imported backup?"
       },
       cs: {
@@ -1201,8 +1204,8 @@
         createGroupBtn: "Vytvořit skupinu a získat odkaz",
         creatingBtn: "Vytváření...",
         joinExistingTitle: "Připojit se ke skupině",
-        importBackupBtn: "Importovat JSON zálohu / CSV vyrovnání",
-        joinExistingDesc: "Zadejte 6místný kód skupiny, obnovte JSON zálohu nebo založte skupinu ze CSV vyrovnání.",
+        importBackupBtn: "Importovat zálohu / CSV vyrovnání",
+        joinExistingDesc: "Zadejte 6místný kód skupiny, obnovte ZIP zálohu včetně historie výdajů nebo založte skupinu ze CSV vyrovnání.",
         roomCodePlaceholder: "např. X7K9P2",
         joinBtn: "Vstoupit",
         recentGroupsTitle: "Vaše nedávné skupiny",
@@ -1456,6 +1459,7 @@
         toastCloudReadFailed: "Cloudová databáze není dostupná. Zobrazuji offline kopii, pokud existuje.",
         confirmDeleteEntry: "Opravdu smazat tuto položku?",
         toastBackupExported: "Záloha exportována ({file})",
+        exportHistoryLoading: "Načítám historii výdajů pro zálohu…",
         toastCsvExported: "CSV exportováno ({file})",
         toastExportFailed: "Export se nepodařilo uložit.",
         exportFileNamePrompt: "Zadejte název exportovaného souboru:",
@@ -1463,7 +1467,8 @@
         toastInvalidSettlementCsv: "Neplatné CSV vyrovnání. Použijte export CSV vyrovnání ze SplitMate.",
         toastExpenseVerifyFailed: "Uložení bylo odesláno, ale nepodařilo se ho ověřit. Před opakováním obnovte skupinu.",
         toastBackupImported: "Skupina „{name}“ byla importována!",
-        toastInvalidBackup: "Neplatný záložní soubor. Vyberte prosím platný .json soubor ze SplitMate.",
+        toastInvalidBackup: "Neplatný záložní soubor. Vyberte platný .zip nebo .json soubor ze SplitMate.",
+        importGroupNamePrompt: "Zadejte název importované skupiny. U importované historie se podle pravidel Firebase zobrazíte jako autor vy a čas importu:",
         confirmOverwriteImport: "Skupina „{name}“ ({code}) již existuje. Přepsat ji importovanou zálohou?"
       }
     };
@@ -2480,30 +2485,55 @@
       return true;
     }
 
-    // Import: replace meta + ALL month docs of a group in one batch
-    async function replaceRoomFromBackup(room) {
+    // Import group metadata, month documents, and any archived history entries.
+    async function replaceRoomFromBackup(room, historyEntries = []) {
       const { expenses, deletedExpenses, _legacy, ...meta } = room;
+      if (!(cloudReady && db) && historyEntries.some(item => item.entries.length)) {
+        showToast(t('historyOffline'), "⚠️");
+        return false;
+      }
       saveRoomToLocalCache(room);
       if (!(cloudReady && db)) return true;
       try {
         const monthsRef = collection(db, 'splitmate_rooms', room.code, 'months');
         const existingMonths = await getDocs(monthsRef);
-        const batch = writeBatch(db);
-        existingMonths.forEach(d => batch.delete(d.ref));
+        const writes = [];
+        existingMonths.forEach(d => writes.push(batch => batch.delete(d.ref)));
         Object.entries(groupByMonth([...(expenses || []), ...(deletedExpenses || [])])).forEach(([key, list]) => {
-          batch.set(doc(db, 'splitmate_rooms', room.code, 'months', key), {
+          const monthRef = doc(db, 'splitmate_rooms', room.code, 'months', key);
+          writes.push(batch => batch.set(monthRef, {
             month: key,
             expenses: list,
             updatedAt: serverTimestamp()
-          });
+          }));
         });
-        batch.set(doc(db, 'splitmate_rooms', room.code), {
+        const roomRef = doc(db, 'splitmate_rooms', room.code);
+        writes.push(batch => batch.set(roomRef, {
           ...meta,
           managers: normalizeManagers(meta),
           schemaVersion: 2,
           updatedAt: serverTimestamp()
+        }));
+        historyEntries.forEach(({ expenseId, entries }) => {
+          entries.forEach(entry => {
+            const entryRef = doc(db, 'splitmate_rooms', room.code, 'history', expenseId, 'entries', entry.id);
+            writes.push(batch => batch.set(entryRef, {
+              expenseId,
+              action: entry.action,
+              actor: currentUser.username,
+              title: entry.title,
+              involvedMembers: entry.involvedMembers,
+              changes: entry.changes,
+              snapshot: entry.snapshot,
+              at: serverTimestamp()
+            }));
+          });
         });
-        await batch.commit();
+        for (let i = 0; i < writes.length; i += 450) {
+          const batch = writeBatch(db);
+          writes.slice(i, i + 450).forEach(write => write(batch));
+          await batch.commit();
+        }
         return true;
       } catch (err) {
         console.error("Cloud import failed:", err);
@@ -3041,7 +3071,7 @@
       });
     }
 
-    // --- Export & Import JSON Group Backup ---
+    // --- Export & Import Group Backups ---
     let leftAltPressed = false;
     window.addEventListener('keydown', event => {
       if (event.code === 'AltLeft') leftAltPressed = true;
@@ -3085,38 +3115,78 @@
       return new Date().toISOString().replace(/[:.]/g, '-');
     }
 
+    async function collectRoomHistory(room) {
+      if (!(cloudReady && db)) throw new Error('Expense history requires a Firebase connection.');
+      const expenses = [...(room.expenses || []), ...(room.deletedExpenses || [])];
+      const uniqueExpenses = Array.from(new Map(expenses.map(expense => [expense.id, expense])).values());
+      const history = [];
+      for (let i = 0; i < uniqueExpenses.length; i += 10) {
+        const batch = uniqueExpenses.slice(i, i + 10);
+        const snapshots = await Promise.all(batch.map(expense =>
+          getDocs(collection(db, 'splitmate_rooms', room.code, 'history', expense.id, 'entries'))
+        ));
+        batch.forEach((expense, index) => {
+          const entries = [];
+          snapshots[index].forEach(snapshot => {
+            const data = snapshot.data();
+            entries.push({
+              id: snapshot.id,
+              expenseId: data.expenseId,
+              action: data.action,
+              actor: data.actor,
+              title: data.title,
+              involvedMembers: data.involvedMembers || [],
+              changes: data.changes || [],
+              snapshot: data.snapshot,
+              at: tsMillis(data.at) ? new Date(tsMillis(data.at)).toISOString() : null
+            });
+          });
+          history.push({ expenseId: expense.id, entries });
+        });
+      }
+      return history;
+    }
+
     window.exportGroupBackup = async function() {
       if (!currentRoom) return;
-      const exportPayload = {
-        app: "SplitMate",
-        version: 1,
-        exportedAt: new Date().toISOString(),
-        group: {
-          code: currentRoom.code,
-          name: currentRoom.name,
-          currency: currentRoom.currency,
-          currencyMode: currentRoom.currencyMode === 'separate' ? 'separate' : 'base',
-          createdBy: currentRoom.createdBy || null,
-          managers: normalizeManagers(currentRoom),
-          members: currentRoom.members || [],
-          expenses: currentRoom.expenses || [],
-          deletedExpenses: currentRoom.deletedExpenses || []
-        }
-      };
-
-      const jsonStr = JSON.stringify(exportPayload, null, 2);
-      const blob = new Blob([jsonStr], { type: "application/json;charset=utf-8" });
-      const fileName = `splitmate-${groupExportBaseName()}-${exportTimestamp()}.json`;
-      const savedFileName = await saveExportFile(fileName, blob, "application/json");
-      if (savedFileName) showToast(t('toastBackupExported', { file: savedFileName }), "💾");
+      const room = currentRoom;
+      try {
+        showToast(t('exportHistoryLoading'), "⏳");
+        const exportPayload = {
+          app: "SplitMate",
+          version: 2,
+          exportedAt: new Date().toISOString(),
+          group: {
+            code: room.code,
+            name: room.name,
+            currency: room.currency,
+            currencyMode: room.currencyMode === 'separate' ? 'separate' : 'base',
+            createdBy: room.createdBy || null,
+            managers: normalizeManagers(room),
+            members: room.members || [],
+            expenses: room.expenses || [],
+            deletedExpenses: room.deletedExpenses || []
+          },
+          history: await collectRoomHistory(room)
+        };
+        const zip = new JSZip();
+        zip.file('splitmate-backup.json', JSON.stringify(exportPayload, null, 2));
+        const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+        const fileName = `splitmate-${groupExportBaseName(room)}-${exportTimestamp()}.zip`;
+        const savedFileName = await saveExportFile(fileName, blob, 'application/zip');
+        if (savedFileName) showToast(t('toastBackupExported', { file: savedFileName }), "💾");
+      } catch (error) {
+        console.error("Could not create group backup:", error);
+        showToast(t('toastExportFailed'), "⚠️");
+      }
     };
 
     function csvCell(value) {
       return `"${String(value ?? '').replace(/"/g, '""')}"`;
     }
 
-    function groupExportBaseName() {
-      return (currentRoom.name || 'group')
+    function groupExportBaseName(room = currentRoom) {
+      return (room.name || 'group')
         .toLowerCase()
         .replace(/[^a-z0-9À-ſ]+/gi, '-')
         .replace(/^-+|-+$/g, '') || 'group';
@@ -3130,7 +3200,8 @@
             const handle = await window.showSaveFilePicker({
               suggestedName: fileName,
               types: [{
-                description: mimeType === 'application/json' ? 'JSON file' : 'CSV file',
+                description: mimeType === 'application/json' ? 'JSON file'
+                  : mimeType === 'application/zip' ? 'ZIP archive' : 'CSV file',
                 accept: { [mimeType]: [`.${extension}`] }
               }]
             });
@@ -3364,6 +3435,61 @@
       };
     }
 
+    async function parseZipBackup(file) {
+      const zip = await JSZip.loadAsync(file, { checkCRC32: true });
+      const manifestFile = zip.file('splitmate-backup.json');
+      if (!manifestFile) throw new Error('Backup manifest is missing.');
+      const backup = JSON.parse(await manifestFile.async('string'));
+      const group = backup && backup.group;
+      if (backup.app !== 'SplitMate' || backup.version !== 2
+        || !group || !Array.isArray(backup.history)) {
+        throw new Error('Unsupported SplitMate ZIP backup.');
+      }
+
+      const expenses = [...(group.expenses || []), ...(group.deletedExpenses || [])];
+      const expenseIds = new Set(expenses.map(expense => expense && expense.id).filter(id => typeof id === 'string'));
+      const historyExpenseIds = new Set();
+      const history = backup.history.map(item => {
+        if (!item || typeof item.expenseId !== 'string' || !expenseIds.has(item.expenseId)
+          || item.expenseId.includes('/') || historyExpenseIds.has(item.expenseId)
+          || !Array.isArray(item.entries)) {
+          throw new Error('Invalid expense history in ZIP backup.');
+        }
+        historyExpenseIds.add(item.expenseId);
+        const entryIds = new Set();
+        const entries = item.entries.map(entry => {
+          if (!entry || typeof entry.id !== 'string' || !entry.id || entry.id.includes('/')
+            || entryIds.has(entry.id)
+            || !['created', 'edited', 'deleted'].includes(entry.action)
+            || typeof entry.actor !== 'string'
+            || typeof entry.title !== 'string'
+            || !Array.isArray(entry.changes)
+            || !entry.snapshot || typeof entry.snapshot !== 'object' || Array.isArray(entry.snapshot)) {
+            throw new Error('Invalid expense history entry in ZIP backup.');
+          }
+          entryIds.add(entry.id);
+          return {
+            id: entry.id,
+            action: entry.action,
+            actor: entry.actor,
+            title: entry.title,
+            involvedMembers: Array.isArray(entry.involvedMembers) ? entry.involvedMembers : [],
+            changes: entry.changes,
+            snapshot: entry.snapshot,
+            at: typeof entry.at === 'string' ? entry.at : null
+          };
+        });
+        return { expenseId: item.expenseId, entries };
+      });
+
+      if (typeof group.name !== 'string' || !Array.isArray(group.members) || group.members.length < 2
+        || group.members.some(member => typeof member !== 'string' || !member.trim())
+        || !Array.isArray(group.expenses) || !Array.isArray(group.deletedExpenses)) {
+        throw new Error('Invalid group data in ZIP backup.');
+      }
+      return { group, history };
+    }
+
     window.triggerImportFile = function() {
       if (!requireSignedIn()) return;
       const input = document.getElementById('importFileInput');
@@ -3377,19 +3503,34 @@
       if (!requireSignedIn()) return;
 
       try {
-        const text = await file.text();
-        if (file.name.toLowerCase().endsWith('.csv')) {
-          const settlementRoom = parseSettlementCsv(text);
-          while (await loadRoomByCode(settlementRoom.code, { withExpenses: false })) {
-            settlementRoom.code = generateRoomCode();
+        const isZipBackup = file.name.toLowerCase().endsWith('.zip');
+        let historyEntries = [];
+        let parsed;
+        if (isZipBackup) {
+          const backup = await parseZipBackup(file);
+          const importedName = window.prompt(t('importGroupNamePrompt'), backup.group.name);
+          if (importedName === null) return;
+          if (!importedName.trim()) {
+            showToast(t('toastInvalidBackup'), "⚠️");
+            return;
           }
-          const imported = await replaceRoomFromBackup(settlementRoom);
-          if (!imported) return;
-          openRoom(settlementRoom);
-          showToast(t('toastSettlementCsvImported', { name: settlementRoom.name }), "📂");
-          return;
+          parsed = { group: { ...backup.group, name: importedName.trim() } };
+          historyEntries = backup.history;
+        } else {
+          const text = await file.text();
+          if (file.name.toLowerCase().endsWith('.csv')) {
+            const settlementRoom = parseSettlementCsv(text);
+            while (await loadRoomByCode(settlementRoom.code, { withExpenses: false })) {
+              settlementRoom.code = generateRoomCode();
+            }
+            const imported = await replaceRoomFromBackup(settlementRoom);
+            if (!imported) return;
+            openRoom(settlementRoom);
+            showToast(t('toastSettlementCsvImported', { name: settlementRoom.name }), "📂");
+            return;
+          }
+          parsed = JSON.parse(text);
         }
-        const parsed = JSON.parse(text);
         const groupData = parsed && parsed.group ? parsed.group : parsed;
 
         if (!groupData || typeof groupData.name !== 'string' || !Array.isArray(groupData.members) || groupData.members.length < 2) {
@@ -3397,11 +3538,18 @@
           return;
         }
 
-        const cleanCode = (typeof groupData.code === 'string' && groupData.code.trim().length >= 4)
-          ? groupData.code.trim().toUpperCase().slice(0, 6)
-          : generateRoomCode();
+        let cleanCode;
+        if (isZipBackup) {
+          do {
+            cleanCode = generateRoomCode();
+          } while (await loadRoomByCode(cleanCode, { withExpenses: false }));
+        } else {
+          cleanCode = (typeof groupData.code === 'string' && groupData.code.trim().length >= 4)
+            ? groupData.code.trim().toUpperCase().slice(0, 6)
+            : generateRoomCode();
+        }
 
-        const existing = await loadRoomByCode(cleanCode, { withExpenses: false });
+        const existing = isZipBackup ? null : await loadRoomByCode(cleanCode, { withExpenses: false });
         if (existing) {
           if (!canOverwriteRoomFromBackup(existing)) {
             showToast(t('toastOverwriteForbidden'), "🔒");
@@ -3442,7 +3590,7 @@
           ]
         };
 
-        const imported = await replaceRoomFromBackup(sanitizedRoom);
+        const imported = await replaceRoomFromBackup(sanitizedRoom, historyEntries);
         if (!imported) return;
         openRoom(sanitizedRoom);
         showToast(t('toastBackupImported', { name: sanitizedRoom.name }), "📂");

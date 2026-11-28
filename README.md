@@ -17,7 +17,7 @@ SplitMate je webová aplikace pro sdílení skupinových výdajů a jejich jedno
 - Historie akcí celé skupiny na samostatné stránce a osobní historie člena.
 - Statistiky člena: zaplacené částky, jeho podíly na výdajích, počet souvisejících výdajů, bilance a kategorie.
 - Filtrování seznamu výdajů podle posledních X dní nebo vlastního rozsahu od–do.
-- Export zálohy skupiny do JSON a export aktuálních výdajů do CSV.
+- Export skupiny do ZIP zálohy včetně historie výdajů; ZIP lze importovat jako novou skupinu a při importu zvolit její název. Při importu historie Firebase zaznamená aktuální účet a čas importu. Import starších JSON záloh zůstává podporován. Aktuální výdaje lze exportovat do CSV.
 - Export CSV s navrženými platbami. Tento CSV soubor lze importovat jako novou skupinu; každá platba se založí jako výdaj s datem exportu.
 - Exporty se standardně ukládají pod názvem obsahujícím skupinu a čas; podržením levého Alt při exportu otevřete dialog pro výběr názvu a umístění.
 - Česká a anglická lokalizace a tmavý režim.
@@ -30,7 +30,7 @@ SplitMate je webová aplikace pro sdílení skupinových výdajů a jejich jedno
 4. Při vytváření skupiny zvolte, zda se výdaje mají přepočítávat na hlavní měnu, nebo zda se mají dluhy vést v každé měně zvlášť. Nastavení může později změnit správce skupiny v **Správě skupiny**.
 5. Přes **Přidat výdaj** zadejte popis, částku, plátce a způsob rozdělení.
 6. V přehledu **Kdo komu dluží** najdete navržené platby. Tlačítkem **Vyrovnat** otevřete formulář, kde zvolíte popis, částku a měnu platby; lze zaznamenat i částečné vyrovnání.
-7. V horní části skupiny otevřete **Statistiky**, **Historii** nebo vyberte export. Kliknutím na jméno člena v záhlaví zobrazíte nabídku jeho statistik a osobní historie. **Vyrovnání CSV** lze později importovat přes **Import** a tím vytvořit novou skupinu s navrženými platbami.
+7. V horní části skupiny otevřete **Statistiky**, **Historii** nebo vyberte export. Kliknutím na jméno člena v záhlaví zobrazíte nabídku jeho statistik a osobní historie. **ZIP zálohu** lze importovat jako novou skupinu s vlastním názvem; **Vyrovnání CSV** vytvoří skupinu s navrženými platbami.
 
 ## English
 
@@ -49,7 +49,7 @@ SplitMate is a web app for sharing group expenses and settling balances. Groups 
 - A dedicated group activity history page and a personal history for each member.
 - Member statistics for amounts paid, expense shares, related expense count, balance, and categories.
 - Filter the expense list by the last X days or a custom date range.
-- JSON group backups and CSV exports of current expenses.
+- ZIP group backups including expense history; importing a ZIP creates a new group and lets you choose its name. Imported history is attributed to the importing account and import time by Firebase. Older JSON backups remain supported. Current expenses can also be exported as CSV.
 - A settlement CSV export that can be imported as a new group. Each suggested payment becomes an expense dated on the export date.
 - Exports use a group-and-timestamp filename by default; hold the left Alt key while exporting to open the Save As picker.
 - Czech and English localization and a dark theme.
@@ -62,4 +62,4 @@ SplitMate is a web app for sharing group expenses and settling balances. Groups 
 4. When creating the group, choose whether to convert expenses to its main currency or track debts separately by currency. A group manager can change this later in **Manage Group**.
 5. Select **Add Expense** to enter a description, amount, payer, and split.
 6. Check **Who Owes Whom** for suggested transfers. **Settle Up** opens a form to choose a description, amount, and currency; partial payments are supported.
-7. Open **Statistics**, **History**, or choose an export from the group header. Click a member's name in the group header to view their statistics or personal history. Use **Import** with a **Settlement CSV** to create a new group containing the suggested payments.
+7. Open **Statistics**, **History**, or choose an export from the group header. Click a member's name in the group header to view their statistics or personal history. Import a **ZIP backup** as a new group with a name of your choice, or use a **Settlement CSV** to create a group containing the suggested payments.
