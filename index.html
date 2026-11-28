@@ -290,7 +290,7 @@
     </div>
 
     <!-- Group Header Bar -->
-    <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 dark:border-slate-800 flex items-stretch gap-3">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-stretch gap-3">
       <div class="min-w-0 flex-1">
         <div class="flex items-center gap-2.5 flex-wrap">
           <h1 id="groupTitle" class="text-2xl font-extrabold tracking-tight">Group Name</h1>
@@ -315,7 +315,7 @@
       </div>
 
       <button onclick="openExpenseModal()" id="mainAddExpenseBtn"
-        class="w-14 sm:w-16 shrink-0 self-stretch min-h-24 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-4xl sm:text-5xl leading-none font-light shadow-sm shadow-indigo-500/20 flex items-center justify-center transition"
+        class="w-12 h-12 sm:w-16 sm:h-auto shrink-0 self-end sm:self-stretch sm:min-h-24 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-4xl sm:text-5xl leading-none font-light shadow-sm shadow-indigo-500/20 flex items-center justify-center transition"
         title="Add Expense" aria-label="Add Expense">
         <span aria-hidden="true">+</span>
       </button>
@@ -4576,26 +4576,32 @@
           </div>
         `;
       } else {
-        settlementsEl.innerHTML = settlements.map(s => `
-          <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80">
-            <div class="min-w-0 text-sm">
-              <div class="flex items-center gap-1.5 flex-wrap">
-                ${profileAvatarHtml(s.from, 'w-7 h-7')}
-                <span class="font-bold text-slate-900 dark:text-white">${escapeHtml(s.from)}</span>
-                <span class="text-slate-400">${t('paysLabel')}</span>
-                ${profileAvatarHtml(s.to, 'w-7 h-7')}
-                <span class="font-bold text-slate-900 dark:text-white">${escapeHtml(s.to)}</span>
+        settlementsEl.innerHTML = settlements.map(s => {
+          const namesLength = String(s.from).length + String(s.to).length;
+          const nameSize = namesLength > 22 ? 'text-[10px]' : namesLength > 15 ? 'text-[11px]' : 'text-xs';
+          const canSettle = isSignedIn
+            && [String(s.from).toLowerCase(), String(s.to).toLowerCase()].includes(String(currentUser.username).toLowerCase());
+          return `
+            <div class="flex flex-col gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80">
+              <div class="flex items-center gap-1 min-w-0 whitespace-nowrap ${nameSize}">
+                ${profileAvatarHtml(s.from, 'w-7 h-7 shrink-0')}
+                <span title="${escapeHtml(s.from)}" class="min-w-0 flex-1 truncate font-bold text-slate-900 dark:text-white">${escapeHtml(s.from)}</span>
+                <span class="shrink-0 text-slate-400">${t('paysLabel')}</span>
+                ${profileAvatarHtml(s.to, 'w-7 h-7 shrink-0')}
+                <span title="${escapeHtml(s.to)}" class="min-w-0 flex-1 truncate font-bold text-slate-900 dark:text-white">${escapeHtml(s.to)}</span>
               </div>
-              <div class="text-xs font-extrabold text-indigo-600 dark:text-indigo-400 mt-0.5">${formatMoney(s.amount, s.currency)}</div>
+              <div class="flex items-center justify-between gap-2">
+                <div class="text-xs font-extrabold text-indigo-600 dark:text-indigo-400">${formatMoney(s.amount, s.currency)}</div>
+                ${canSettle ? `
+                  <button onclick="openSettlementModal(${jsArg(s.from)}, ${jsArg(s.to)}, ${s.amount}, ${jsArg(s.currency)})"
+                    class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition shrink-0">
+                    ${t('settleUpBtn')}
+                  </button>
+                ` : ''}
+              </div>
             </div>
-            ${isSignedIn && ([String(s.from).toLowerCase(), String(s.to).toLowerCase()].includes(String(currentUser.username).toLowerCase())) ? `
-              <button onclick="openSettlementModal(${jsArg(s.from)}, ${jsArg(s.to)}, ${s.amount}, ${jsArg(s.currency)})"
-                class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition shrink-0">
-                ${t('settleUpBtn')}
-              </button>
-            ` : ''}
-          </div>
-        `).join('');
+          `;
+        }).join('');
       }
 
       const balancesEl = document.getElementById('memberBalancesList');
