@@ -2455,19 +2455,21 @@
       const dateStr = String(expense && expense.date || '').trim();
       if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
         const midnight = new Date(`${dateStr}T00:00:00`);
-        return isNaN(midnight.getTime()) ? Number(expense.createdAt || 0) : midnight.getTime();
+        return isNaN(midnight.getTime()) ? tsMillis(expense.createdAt) : midnight.getTime();
       }
       if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(dateStr)) {
         const eventDate = new Date(dateStr.replace(' ', 'T'));
-        return isNaN(eventDate.getTime()) ? Number(expense.createdAt || 0) : eventDate.getTime();
+        return isNaN(eventDate.getTime()) ? tsMillis(expense.createdAt) : eventDate.getTime();
       }
-      return Number(expense.createdAt || 0);
+      return tsMillis(expense.createdAt);
     }
 
     function compareExpensesNewestFirst(a, b) {
       const eventDiff = expenseEventTimestamp(b) - expenseEventTimestamp(a);
       if (eventDiff !== 0) return eventDiff;
-      return Number(b.createdAt || 0) - Number(a.createdAt || 0);
+      const createdDiff = tsMillis(b.createdAt) - tsMillis(a.createdAt);
+      if (createdDiff !== 0) return createdDiff;
+      return String(b.id || '').localeCompare(String(a.id || ''));
     }
 
     function groupByMonth(expenses) {
@@ -2486,7 +2488,7 @@
       const useLegacy = Boolean(legacyExpenses) && map === monthsCache;
       const lists = useLegacy ? [legacyExpenses] : Object.values(map);
       const byId = new Map();
-      const stamp = x => Number(x.updatedAt || x.createdAt || 0);
+      const stamp = x => tsMillis(x.updatedAt) || tsMillis(x.createdAt);
       lists.forEach(list => (list || []).forEach(e => {
         const prev = byId.get(e.id);
         if (!prev || stamp(e) >= stamp(prev)) byId.set(e.id, e);
@@ -2903,11 +2905,17 @@
     function tsMillis(v) {
       if (!v) return 0;
       if (typeof v.toMillis === 'function') return v.toMillis();
+      if (typeof v === 'object' && Number.isFinite(Number(v.seconds))) {
+        return Number(v.seconds) * 1000 + Number(v.nanoseconds || 0) / 1000000;
+      }
+      if (typeof v === 'object' && Number.isFinite(Number(v._seconds))) {
+        return Number(v._seconds) * 1000 + Number(v._nanoseconds || 0) / 1000000;
+      }
       return Number(v) || 0;
     }
 
     function historyKeyOf(exp) {
-      return String(exp.updatedAt || exp.createdAt || 0);
+      return String(tsMillis(exp.updatedAt) || tsMillis(exp.createdAt) || 0);
     }
 
     function renderHistoryInner(id) {
