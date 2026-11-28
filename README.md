@@ -2,7 +2,7 @@
 
 ## Česky
 
-SplitMate je webová aplikace pro sdílení skupinových výdajů a jejich jednoduché vyrovnání. Výdaje a skupiny se ukládají do Firebase. Skupinu může přes sdílený odkaz prohlížet kdokoliv; pro vytváření skupin a přidávání či úpravy výdajů je potřeba přihlášený účet.
+SplitMate je webová aplikace pro sdílení skupinových výdajů a jejich jednoduché vyrovnání. Výdaje a skupiny se ukládají do Firebase. Skupinu může přes sdílený odkaz prohlížet kdokoliv; pro vytváření skupin a přidávání či úpravy výdajů je potřeba přihlášený účet. Přihlásit se lze uživatelským jménem a heslem; aplikace k uživatelskému jménu doplní `@splitmate.com`.
 
 ### Hlavní funkce
 
@@ -24,7 +24,7 @@ SplitMate je webová aplikace pro sdílení skupinových výdajů a jejich jedno
 
 ### Stručný návod
 
-1. Přihlaste se účtem SplitMate. Pokud účet nemáte, obraťte se na správce aplikace.
+1. Přihlaste se uživatelským jménem a heslem SplitMate. K uživatelskému jménu se automaticky doplní `@splitmate.com`; případně můžete zadat celou e-mailovou adresu. Pokud účet nemáte, obraťte se na správce aplikace.
 2. Vytvořte skupinu, zadejte její název, měnu a alespoň dva členy.
 3. Sdílejte odkaz na skupinu. Ostatní si ji mohou prohlížet; přidávání a úpravy vyžadují přihlášení.
 4. Při vytváření skupiny zvolte, zda se výdaje mají přepočítávat na hlavní měnu, nebo zda se mají dluhy vést v každé měně zvlášť. Nastavení může později změnit správce skupiny v **Správě skupiny**.
@@ -34,7 +34,7 @@ SplitMate je webová aplikace pro sdílení skupinových výdajů a jejich jedno
 
 ## English
 
-SplitMate is a web app for sharing group expenses and settling balances. Groups and expenses are stored in Firebase. Anyone with a group link can view it; a signed-in account is required to create groups or add and edit expenses.
+SplitMate is a web app for sharing group expenses and settling balances. Groups and expenses are stored in Firebase. Anyone with a group link can view it; a signed-in account is required to create groups or add and edit expenses. Sign in with a username and password; the app appends `@splitmate.com` to a username.
 
 ### Key features
 
@@ -56,7 +56,7 @@ SplitMate is a web app for sharing group expenses and settling balances. Groups 
 
 ### Quick start
 
-1. Sign in with a SplitMate account. Contact the app administrator if you need an account.
+1. Sign in with your SplitMate username and password. The app automatically appends `@splitmate.com`; you can also enter the full email address. Contact the app administrator if you need an account.
 2. Create a group with a name, currency, and at least two members.
 3. Share the group link. Other people can view the group; signing in is required to add or edit expenses.
 4. When creating the group, choose whether to convert expenses to its main currency or track debts separately by currency. A group manager can change this later in **Manage Group**.

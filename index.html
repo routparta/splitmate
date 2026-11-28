@@ -582,8 +582,9 @@
       </p>
       <form onsubmit="handleSignInSubmit(event)" class="space-y-4">
         <div>
-          <label data-i18n="emailLabel" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Email</label>
-          <input type="email" id="loginEmailInput" required autocomplete="email" data-i18n-placeholder="emailPlaceholder" placeholder="you@example.com"
+          <label data-i18n="usernameLabel" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Username or email</label>
+          <input type="text" id="loginUsernameInput" required autocomplete="username" autocapitalize="none" spellcheck="false"
+            data-i18n-placeholder="usernamePlaceholder" placeholder="username"
             class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
         </div>
         <div>
@@ -841,10 +842,10 @@
       getAuth,
       signInAnonymously,
       onAuthStateChanged,
-      signInWithEmailAndPassword,
       signOut,
       createUserWithEmailAndPassword,
       sendPasswordResetEmail,
+      signInWithEmailAndPassword,
       updatePassword,
       reauthenticateWithCredential,
       EmailAuthProvider
@@ -1085,11 +1086,11 @@
         manageUsersBtn: "Users",
         guestBannerText: "Read-only view: anyone can inspect balances and history, but you must sign in to add or edit expenses.",
         signInModalTitle: "Sign In to SplitMate",
-        signInModalDesc: "Sign in with the email and password of your SplitMate account.",
-        usernameLabel: "Username",
-        usernamePlaceholder: "e.g. jan",
+        signInModalDesc: "Sign in with your username or account email and password.",
+        usernameLabel: "Username or email",
+        usernamePlaceholder: "e.g. jan or jan@splitmate.com",
         passwordLabel: "Password",
-        invalidCredentials: "Invalid email or password.",
+        invalidCredentials: "Invalid username or password.",
         changePwdModalTitle: "Change Your Password",
         currentPasswordLabel: "Current Password",
         newPasswordLabel: "New Password",
@@ -1122,7 +1123,7 @@
         emailPlaceholder: "you@example.com",
         forgotPasswordLink: "Forgot password?",
         toastResetEmailSent: "Password reset email sent to {email}",
-        enterEmailFirst: "Enter your email address first.",
+        enterEmailFirst: "Enter your username or email first.",
         noAccessError: "This account has not been approved yet. Send this ID to the admin: {uid}",
         tooManyAttempts: "Too many attempts. Try again later.",
         networkError: "Network error. Check your connection.",
@@ -1368,11 +1369,11 @@
         manageUsersBtn: "Uživatelé",
         guestBannerText: "Režim prohlížení: historii a dluhy vidí každý, ale pro přidání či úpravu výdajů se musíte přihlásit.",
         signInModalTitle: "Přihlášení do SplitMate",
-        signInModalDesc: "Přihlaste se e-mailem a heslem ke svému účtu SplitMate.",
-        usernameLabel: "Uživatelské jméno",
-        usernamePlaceholder: "např. jan",
+        signInModalDesc: "Přihlaste se uživatelským jménem nebo e-mailem účtu a heslem.",
+        usernameLabel: "Uživatelské jméno nebo e-mail",
+        usernamePlaceholder: "např. jan nebo jan@splitmate.com",
         passwordLabel: "Heslo",
-        invalidCredentials: "Neplatný e-mail nebo heslo.",
+        invalidCredentials: "Neplatné uživatelské jméno nebo heslo.",
         changePwdModalTitle: "Změna vlastního hesla",
         currentPasswordLabel: "Současné heslo",
         newPasswordLabel: "Nové heslo",
@@ -1405,7 +1406,7 @@
         emailPlaceholder: "vy@example.com",
         forgotPasswordLink: "Zapomněli jste heslo?",
         toastResetEmailSent: "E-mail pro obnovení hesla byl odeslán na {email}",
-        enterEmailFirst: "Nejprve zadejte e-mailovou adresu.",
+        enterEmailFirst: "Nejprve zadejte uživatelské jméno nebo e-mail.",
         noAccessError: "Tento účet zatím nebyl schválen. Pošlete administrátorovi toto ID: {uid}",
         tooManyAttempts: "Příliš mnoho pokusů. Zkuste to později.",
         networkError: "Chyba sítě. Zkontrolujte připojení.",
@@ -1700,11 +1701,11 @@
     }
 
     window.openSignInModal = function() {
-      document.getElementById('loginEmailInput').value = '';
+      document.getElementById('loginUsernameInput').value = '';
       document.getElementById('loginPasswordInput').value = '';
       document.getElementById('signInError').classList.add('hidden');
       document.getElementById('signInModal').classList.remove('hidden');
-      setTimeout(() => document.getElementById('loginEmailInput').focus(), 50);
+      setTimeout(() => document.getElementById('loginUsernameInput').focus(), 50);
     };
 
     window.closeSignInModal = function() {
@@ -1717,12 +1718,16 @@
       errEl.classList.remove('hidden');
     }
 
+    function emailForLogin(identifier) {
+      return identifier.includes('@') ? identifier : `${identifier}@splitmate.com`;
+    }
+
     window.handleSignInSubmit = async function(e) {
       e.preventDefault();
-      const email = document.getElementById('loginEmailInput').value.trim();
+      const identifier = document.getElementById('loginUsernameInput').value.trim().toLowerCase();
       const password = document.getElementById('loginPasswordInput').value;
       document.getElementById('signInError').classList.add('hidden');
-      if (!email || !password) return;
+      if (!identifier || !password) return;
       if (!(cloudReady && auth)) {
         showSignInError(t('authUnavailable'));
         return;
@@ -1731,7 +1736,7 @@
       const btn = document.getElementById('signInSubmitBtn');
       btn.disabled = true;
       try {
-        const cred = await signInWithEmailAndPassword(auth, email, password);
+        const cred = await signInWithEmailAndPassword(auth, emailForLogin(identifier), password);
         const user = await resolveRegisteredUser(cred.user);
         if (!user) {
           // Valid login, but no admin-approved profile: no write access
@@ -1752,9 +1757,9 @@
     };
 
     window.handleForgotPassword = async function() {
-      const email = document.getElementById('loginEmailInput').value.trim();
+      const identifier = document.getElementById('loginUsernameInput').value.trim().toLowerCase();
       document.getElementById('signInError').classList.add('hidden');
-      if (!email) {
+      if (!identifier) {
         showSignInError(t('enterEmailFirst'));
         return;
       }
@@ -1762,6 +1767,7 @@
         showSignInError(t('authUnavailable'));
         return;
       }
+      const email = emailForLogin(identifier);
       try {
         await sendPasswordResetEmail(auth, email);
         showToast(t('toastResetEmailSent', { email }), "✉️");
