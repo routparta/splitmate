@@ -2925,9 +2925,31 @@
         return `<div class="text-xs text-slate-400">${t('historyLoading')}</div>`;
       }
       if (c.error) return `<div class="text-xs text-rose-500">${t('historyLoadError')}</div>`;
-      if (!c.entries.length) return `<div class="text-xs text-slate-400">${t('historyEmpty')}</div>`;
+      const creatorName = exp.createdBy || exp.addedBy || '';
+      const createdTimeStr = formatTimestamp(tsMillis(exp.createdAt));
+      const editorName = exp.updatedBy || '';
+      const editedTimeStr = formatTimestamp(tsMillis(exp.updatedAt));
+      const auditParts = [];
+      if (creatorName || createdTimeStr) {
+        auditParts.push(t('createdMeta', {
+          user: creatorName ? `<strong>${escapeHtml(creatorName)}</strong>` : '—',
+          time: createdTimeStr || formatExpenseDate(exp.date)
+        }));
+      }
+      if (tsMillis(exp.updatedAt) && (editorName || editedTimeStr)) {
+        auditParts.push(t('editedMeta', {
+          user: editorName ? `<strong>${escapeHtml(editorName)}</strong>` : '—',
+          time: editedTimeStr
+        }));
+      }
+      const auditHtml = auditParts.length
+        ? `<div class="text-[11px] text-slate-400 dark:text-slate-500 mb-1 flex flex-wrap gap-x-2.5 gap-y-0.5">${auditParts.join('')}</div>`
+        : '';
+      if (!c.entries.length) {
+        return `${auditHtml}<div class="text-xs text-slate-400">${t('historyEmpty')}</div>`;
+      }
       const labels = { created: 'histCreated', edited: 'histEdited', deleted: 'histDeleted' };
-      return c.entries.map(en => {
+      return auditHtml + c.entries.map(en => {
         const when = formatTimestamp(tsMillis(en.at));
         const changes = (en.changes || []).map(ch => `
           <div class="text-[11px] text-slate-500 dark:text-slate-400 ml-3">
@@ -4406,7 +4428,6 @@
       }
 
       feedEl.innerHTML = expenses.map(exp => {
-        const icon = CATEGORY_ICONS[exp.category] || '🧾';
         const isSettle = exp.isSettlement;
         const displayValues = expenseValuesForBalance(exp, currentRoom);
         const splitMembers = Object.keys(exp.splits || {});
@@ -4421,28 +4442,6 @@
             ? `<span class="block text-[11px] font-medium text-indigo-600 dark:text-indigo-400 mt-0.5">${t('separateCurrencyLabel')}</span>`
             : '';
 
-        const creatorName = exp.createdBy || exp.addedBy || '';
-        const createdTimeStr = formatTimestamp(exp.createdAt);
-        const editorName = exp.updatedBy || '';
-        const editedTimeStr = formatTimestamp(exp.updatedAt);
-
-        const auditParts = [];
-        if (creatorName || createdTimeStr) {
-          auditParts.push(t('createdMeta', {
-            user: creatorName ? `<strong>${escapeHtml(creatorName)}</strong>` : '—',
-            time: createdTimeStr || formatExpenseDate(exp.date)
-          }));
-        }
-        if (exp.updatedAt && (editorName || editedTimeStr)) {
-          auditParts.push(t('editedMeta', {
-            user: editorName ? `<strong>${escapeHtml(editorName)}</strong>` : '—',
-            time: editedTimeStr
-          }));
-        }
-        const auditHtml = auditParts.length
-          ? `<span class="text-[11px] text-slate-400 dark:text-slate-500 mt-1 flex flex-wrap gap-x-2.5 gap-y-0.5">${auditParts.map(p => `<span>${p}</span>`).join('')}</span>`
-          : '';
-
         const historyOpen = expandedHistory.has(exp.id);
         const canModify = isSignedIn && canModifyExpense(exp);
         return `
@@ -4452,20 +4451,17 @@
               onclick="toggleExpenseHistory(${jsArg(exp.id)})"
               class="flex flex-1 min-w-0 items-center justify-between gap-2 sm:gap-3 text-left rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
               <span class="flex items-center gap-2 sm:gap-3 min-w-0">
-                <span class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl ${isSettle ? 'bg-emerald-100 dark:bg-emerald-950' : 'bg-white dark:bg-slate-800'} border border-slate-200/70 dark:border-slate-700 flex items-center justify-center text-base sm:text-lg shrink-0">
-                  ${icon}
-                </span>
+                ${profileAvatarHtml(exp.paidBy, 'w-8 h-8 sm:w-10 sm:h-10')}
                 <span class="min-w-0">
                   <span class="block font-bold text-[13px] sm:text-sm text-slate-900 dark:text-white truncate">
                     ${escapeHtml(exp.title || (isSettle ? t('settlementPaymentTitle') : ''))}
                   </span>
                   <span class="block text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
                     ${isSettle
-                      ? `${t('paidToText', { from: `<strong>${escapeHtml(exp.paidBy)}</strong>`, to: `<strong>${escapeHtml(receiver)}</strong>` })} • ${formatExpenseDate(exp.date)}`
-                      : `${t('paidByText', { name: `<strong>${escapeHtml(exp.paidBy)}</strong>` })} • ${t('splitForText', { names: escapeHtml(splitMembers.join(', ')) })} • ${formatExpenseDate(exp.date)}`
+                      ? `<strong>${escapeHtml(exp.paidBy)}</strong> → <strong>${escapeHtml(receiver)}</strong> • ${formatExpenseDate(exp.date)}`
+                      : `<strong>${escapeHtml(exp.paidBy)}</strong> • ${t('splitForText', { names: escapeHtml(splitMembers.join(', ')) })} • ${formatExpenseDate(exp.date)}`
                     }
                   </span>
-                  ${auditHtml}
                 </span>
               </span>
 
