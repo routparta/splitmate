@@ -2838,15 +2838,20 @@
       const uniqueKeys = Array.from(new Set(keys.filter(Boolean)));
       const refFor = (k) => doc(db, 'splitmate_rooms', code, 'months', k);
       const result = await runTransaction(db, async (tx) => {
-        const snaps = await Promise.all(uniqueKeys.map(k => tx.get(refFor(k))));
+        const allKeys = Array.from(new Set([
+          ...uniqueKeys,
+          ...Object.keys(monthsCache || {})
+        ].filter(Boolean)));
+        const snaps = await Promise.all(allKeys.map(k => tx.get(refFor(k))));
         if (change.type === 'upsert' && change.expense.isSettlement) {
-          const [roomSnap, allMonthsSnap] = await Promise.all([
-            tx.get(doc(db, 'splitmate_rooms', code)),
-            tx.get(collection(db, 'splitmate_rooms', code, 'months'))
-          ]);
+          const roomSnap = await tx.get(doc(db, 'splitmate_rooms', code));
           if (!roomSnap.exists()) throw errWithCode('settlement-limit');
           const freshMonthMap = {};
-          allMonthsSnap.forEach(monthSnap => { freshMonthMap[monthSnap.id] = monthSnap.data().expenses || []; });
+          allKeys.forEach((key, index) => {
+            if (snaps[index].exists()) {
+              freshMonthMap[key] = [...(snaps[index].data().expenses || [])];
+            }
+          });
           const freshRoom = {
             ...roomSnap.data(),
             members: roomSnap.data().members || [],
@@ -2854,23 +2859,44 @@
           };
           const payment = expenseValuesForBalance(change.expense, freshRoom);
           const paymentStatus = change.expense.settlementStatus === 'pending' ? 'pending' : 'confirmed';
-          if (paymentStatus === 'confirmed' && change.expense.isSettlement) {
-            freshRoom.expenses = freshRoom.expenses.map(exp =>
-              exp.id === change.expense.id ? change.expense : exp
-            );
+          const existingPending = assembleExpenses(freshMonthMap).some(exp =>
+            exp.id === change.expense.id && exp.settlementStatus === 'pending'
+          );
+          if (paymentStatus === 'pending') {
+            const pendingKey = monthKeyFromDate(change.expense.date);
+            const pendingMap = freshMonthMap[pendingKey] ? [...freshMonthMap[pendingKey]] : [];
+            pendingMap.push(change.expense);
+            freshMonthMap[pendingKey] = pendingMap;
+            freshRoom.expenses = assembleExpenses(freshMonthMap);
+          } else {
+            freshMonthMap[monthKeyFromDate(change.expense.date)] =
+              (freshMonthMap[monthKeyFromDate(change.expense.date)] || [])
+                .map(exp => exp.id === change.expense.id ? change.expense : exp);
+            freshRoom.expenses = assembleExpenses(freshMonthMap);
           }
           const creditor = Object.keys(payment.splits)[0];
-          const confirmingExistingRequest = paymentStatus === 'confirmed'
-            && assembleExpenses(freshMonthMap).some(exp =>
-              exp.id === change.expense.id && exp.settlementStatus === 'pending'
-            );
-          if (!confirmingExistingRequest) {
-            const transfer = computeBalancesAndDebts(freshRoom).settlements.find(item =>
+          if (paymentStatus === 'pending') {
+            const availableTransfer = computeBalancesAndDebts({
+              ...freshRoom,
+              expenses: assembleExpenses(freshMonthMap)
+            }).settlements.find(item =>
               item.from === change.expense.paidBy
               && item.to === creditor
               && item.currency === payment.currency
             );
-            if (!creditor || !transfer || payment.amount > transfer.amount + 0.001) {
+            if (!creditor || !availableTransfer || payment.amount > availableTransfer.amount + 0.001) {
+              throw errWithCode('settlement-limit');
+            }
+          } else if (paymentStatus === 'confirmed' && !existingPending) {
+            const availableTransfer = computeBalancesAndDebts({
+              ...freshRoom,
+              expenses: (freshRoom.expenses || []).filter(exp => exp.id !== change.expense.id)
+            }).settlements.find(item =>
+              item.from === change.expense.paidBy
+              && item.to === creditor
+              && item.currency === payment.currency
+            );
+            if (!creditor || !availableTransfer || payment.amount > availableTransfer.amount + 0.001) {
               throw errWithCode('settlement-limit');
             }
           }
