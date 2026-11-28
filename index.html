@@ -712,19 +712,34 @@
         </div>
 
         <div class="grid grid-cols-12 gap-3">
-          <div class="col-span-4">
+          <div class="col-span-2">
             <label data-i18n="currencyLabel" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Currency</label>
-            <select id="expCurrency" onchange="handleExpenseCurrencyChange()"
-              class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
-              <option value="Kč">Kč CZK</option>
-              <option value="€">€ EUR</option>
-              <option value="$">$ USD</option>
-              <option value="£">£ GBP</option>
+            <select id="expCurrency" onchange="handleExpenseCurrencyChange()" class="hidden">
+              <option value="Kč">CZK</option>
+              <option value="€">EUR</option>
+              <option value="$">USD</option>
+              <option value="£">GBP</option>
               <option value="CHF">CHF</option>
-              <option value="¥">¥ JPY</option>
-              <option value="CA$">CA$ CAD</option>
-              <option value="A$">A$ AUD</option>
+              <option value="¥">JPY</option>
+              <option value="CA$">CAD</option>
+              <option value="A$">AUD</option>
             </select>
+            <div class="relative">
+              <button type="button" id="expCurrencyButton" onclick="toggleExpenseCurrencyMenu()" aria-expanded="false"
+                class="w-full px-2 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold text-center focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                Kč
+              </button>
+              <div id="expCurrencyMenu" class="hidden absolute left-0 mt-1 w-32 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl p-1 z-40">
+                <button type="button" onclick="selectExpenseCurrency('Kč')" class="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-slate-100 dark:hover:bg-slate-800">Kč CZK</button>
+                <button type="button" onclick="selectExpenseCurrency('€')" class="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-slate-100 dark:hover:bg-slate-800">€ EUR</button>
+                <button type="button" onclick="selectExpenseCurrency('$')" class="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-slate-100 dark:hover:bg-slate-800">$ USD</button>
+                <button type="button" onclick="selectExpenseCurrency('£')" class="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-slate-100 dark:hover:bg-slate-800">£ GBP</button>
+                <button type="button" onclick="selectExpenseCurrency('CHF')" class="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-slate-100 dark:hover:bg-slate-800">CHF CHF</button>
+                <button type="button" onclick="selectExpenseCurrency('¥')" class="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-slate-100 dark:hover:bg-slate-800">¥ JPY</button>
+                <button type="button" onclick="selectExpenseCurrency('CA$')" class="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-slate-100 dark:hover:bg-slate-800">CA$ CAD</button>
+                <button type="button" onclick="selectExpenseCurrency('A$')" class="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-slate-100 dark:hover:bg-slate-800">A$ AUD</button>
+              </div>
+            </div>
           </div>
           <div class="col-span-4">
             <label data-i18n="amountLabel" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Amount</label>
@@ -732,7 +747,7 @@
               oninput="updateConversionPreview(); updateSplitPreview();"
               class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
           </div>
-          <div class="col-span-4">
+          <div class="col-span-6">
             <label data-i18n="dateTimeLabel" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Date and time</label>
             <input type="datetime-local" id="expDate" required
               class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
@@ -3292,6 +3307,13 @@
 
     window.addEventListener('keydown', event => {
       if (event.key !== 'Escape') return;
+      const currencyMenu = document.getElementById('expCurrencyMenu');
+      if (currencyMenu && !currencyMenu.classList.contains('hidden')) {
+        event.preventDefault();
+        currencyMenu.classList.add('hidden');
+        document.getElementById('expCurrencyButton').setAttribute('aria-expanded', 'false');
+        return;
+      }
       const transferMenu = document.getElementById('transferMenu');
       if (transferMenu && !transferMenu.classList.contains('hidden')) {
         event.preventDefault();
@@ -4585,6 +4607,28 @@
       return document.getElementById('expCurrency').value || currentRoom.currency;
     }
 
+    function syncExpenseCurrencyButton(currency) {
+      const button = document.getElementById('expCurrencyButton');
+      if (button) button.textContent = currency;
+    }
+
+    window.toggleExpenseCurrencyMenu = function() {
+      const menu = document.getElementById('expCurrencyMenu');
+      const button = document.getElementById('expCurrencyButton');
+      const opening = menu.classList.contains('hidden');
+      menu.classList.toggle('hidden', !opening);
+      button.setAttribute('aria-expanded', String(opening));
+    };
+
+    window.selectExpenseCurrency = async function(currency) {
+      const select = document.getElementById('expCurrency');
+      select.value = currency;
+      syncExpenseCurrencyButton(currency);
+      document.getElementById('expCurrencyMenu').classList.add('hidden');
+      document.getElementById('expCurrencyButton').setAttribute('aria-expanded', 'false');
+      await handleExpenseCurrencyChange();
+    };
+
     function getExpenseExchangeRate() {
       const expCurr = getExpenseCurrency();
       if (!currentRoom || expCurr === currentRoom.currency) return 1;
@@ -4671,6 +4715,7 @@
         const expCurr = exp.originalCurrency || currentRoom.currency;
         const expAmt = exp.originalAmount !== undefined ? exp.originalAmount : exp.amount;
         document.getElementById('expCurrency').value = expCurr;
+        syncExpenseCurrencyButton(expCurr);
         document.getElementById('expAmount').value = expAmt;
         const editDate = /^\d{4}-\d{2}-\d{2}$/.test(exp.date || '')
           ? `${exp.date}T00:00`
@@ -4691,6 +4736,7 @@
         document.getElementById('saveExpenseBtn').textContent = t('saveExpenseBtn');
         document.getElementById('expTitle').value = '';
         document.getElementById('expCurrency').value = currentRoom.currency;
+        syncExpenseCurrencyButton(currentRoom.currency);
         document.getElementById('expAmount').value = '';
         const now = new Date();
         const localNow = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
