@@ -478,6 +478,8 @@
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="closeSettlementModal()" data-i18n="cancelBtn"
             class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancel</button>
+          <button type="button" id="settlementRequestBtn" onclick="saveSettlementPayment(event, 'pending')"
+            class="hidden px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold transition">Request confirmation</button>
           <button type="submit" id="settlementSaveBtn" data-i18n="saveSettlementBtn"
             class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition">Record payment</button>
         </div>
@@ -1001,6 +1003,12 @@
         settlementFxLive: "Live rate",
         settlementFxFallback: "Approximate rate",
         settlementAmountLimitError: "Enter an amount above zero, no greater than the current debt.",
+        settlementRequestBtn: "Request confirmation",
+        settlementConfirmBtn: "Confirm payment",
+        settlementPendingLabel: "Waiting for confirmation",
+        settlementConfirmedLabel: "Confirmed",
+        settlementRequestSent: "Payment sent for confirmation.",
+        settlementConfirmed: "Payment confirmed.",
         settlementCurrencyUnavailable: "There is no current debt between these members in that currency.",
         settlementAmountTitle: "Amount",
         balancesByCurrencyLabel: "Balances by currency",
@@ -1295,6 +1303,12 @@
         settlementFxLive: "Aktuální kurz",
         settlementFxFallback: "Orientační kurz",
         settlementAmountLimitError: "Zadejte částku větší než nula a nejvýše ve výši aktuálního dluhu.",
+        settlementRequestBtn: "Požádat o potvrzení",
+        settlementConfirmBtn: "Potvrdit platbu",
+        settlementPendingLabel: "Čeká na potvrzení",
+        settlementConfirmedLabel: "Potvrzeno",
+        settlementRequestSent: "Platba byla odeslána k potvrzení.",
+        settlementConfirmed: "Platba byla potvrzena.",
         settlementCurrencyUnavailable: "Mezi těmito členy v této měně není aktuální dluh.",
         settlementAmountTitle: "Částka",
         balancesByCurrencyLabel: "Bilance podle měny",
@@ -2759,6 +2773,12 @@
     function canModifyExpense(exp, user = currentUser) {
       if (!user || !exp) return false;
       if (isGroupManager(currentRoom, user)) return true;
+      if (exp.isSettlement && exp.settlementStatus === 'pending') {
+        const receiver = Object.keys(exp.originalSplits && Object.keys(exp.originalSplits).length
+          ? exp.originalSplits
+          : exp.splits || {})[0];
+        if (receiver && String(receiver).toLowerCase() === String(user.username).toLowerCase()) return true;
+      }
       const creator = String(exp.createdBy || exp.addedBy || '').trim().toLowerCase();
       return creator !== '' && creator === String(user.username).trim().toLowerCase();
     }
@@ -2832,13 +2852,28 @@
             expenses: assembleExpenses(freshMonthMap)
           };
           const payment = expenseValuesForBalance(change.expense, freshRoom);
-          const balances = computeBalancesAndDebts(freshRoom).balancesByCurrency[payment.currency] || {};
-          const debtorBalance = Number(balances[change.expense.paidBy] || 0);
+          const paymentStatus = change.expense.settlementStatus === 'pending' ? 'pending' : 'confirmed';
+          if (paymentStatus === 'pending') {
+            freshRoom.expenses = [...freshRoom.expenses, change.expense];
+          } else if (change.expense.isSettlement) {
+            freshRoom.expenses = freshRoom.expenses.map(exp =>
+              exp.id === change.expense.id ? change.expense : exp
+            );
+          }
           const creditor = Object.keys(payment.splits)[0];
-          const creditorBalance = Number(balances[creditor] || 0);
-          if (!creditor || debtorBalance >= -0.009 || creditorBalance <= 0.009
-            || payment.amount > Math.min(-debtorBalance, creditorBalance) + 0.001) {
-            throw errWithCode('settlement-limit');
+          const confirmingExistingRequest = paymentStatus === 'confirmed'
+            && assembleExpenses(freshMonthMap).some(exp =>
+              exp.id === change.expense.id && exp.settlementStatus === 'pending'
+            );
+          if (!confirmingExistingRequest) {
+            const transfer = computeBalancesAndDebts(freshRoom).settlements.find(item =>
+              item.from === change.expense.paidBy
+              && item.to === creditor
+              && item.currency === payment.currency
+            );
+            if (!creditor || !transfer || payment.amount > transfer.amount + 0.001) {
+              throw errWithCode('settlement-limit');
+            }
           }
         }
         const map = {};
@@ -4102,9 +4137,11 @@
           if (balances[member] === undefined) balances[member] = 0;
         });
         if (exp.isSettlement) {
-          if (balances[exp.paidBy] !== undefined) balances[exp.paidBy] += amountCents;
-          const receiver = splits[0]?.[0];
-          if (receiver && balances[receiver] !== undefined) balances[receiver] -= amountCents;
+          if (exp.settlementStatus !== 'pending') {
+            if (balances[exp.paidBy] !== undefined) balances[exp.paidBy] += amountCents;
+            const receiver = splits[0]?.[0];
+            if (receiver && balances[receiver] !== undefined) balances[receiver] -= amountCents;
+          }
         } else {
           totalSpendCentsByCurrency[currency] = (totalSpendCentsByCurrency[currency] || 0) + amountCents;
           regularExpenseCount += 1;
@@ -4123,6 +4160,17 @@
       ]));
       const totalSpendByCurrency = Object.fromEntries(Object.entries(totalSpendCentsByCurrency)
         .map(([currency, cents]) => [currency, cents / 100]));
+      const pendingReservations = {};
+      (room.expenses || []).forEach(exp => {
+        if (!exp.isSettlement || exp.settlementStatus !== 'pending') return;
+        const values = expenseValuesForBalance(exp, room);
+        const currency = values.currency || room.currency;
+        const receiver = Object.keys(values.splits)[0];
+        if (!receiver) return;
+        const key = `${exp.paidBy}::${receiver}`;
+        const reservations = pendingReservations[currency] || (pendingReservations[currency] = {});
+        reservations[key] = (reservations[key] || 0) + Math.round(Number(values.amount || 0) * 100);
+      });
       const settlements = [];
       Object.entries(balanceCentsByCurrency).forEach(([currency, balances]) => {
         const debtors = [];
@@ -4137,15 +4185,20 @@
 
         let i = 0, j = 0;
         while (i < debtors.length && j < creditors.length) {
-          const transferCents = Math.min(debtors[i].cents, creditors[j].cents);
-          settlements.push({
-            from: debtors[i].member,
-            to: creditors[j].member,
-            amount: transferCents / 100,
-            currency
-          });
-          debtors[i].cents -= transferCents;
-          creditors[j].cents -= transferCents;
+          const rawTransferCents = Math.min(debtors[i].cents, creditors[j].cents);
+          const reservationKey = `${debtors[i].member}::${creditors[j].member}`;
+          const reservedCents = pendingReservations[currency]?.[reservationKey] || 0;
+          const availableCents = Math.max(0, rawTransferCents - reservedCents);
+          if (availableCents > 0) {
+            settlements.push({
+              from: debtors[i].member,
+              to: creditors[j].member,
+              amount: availableCents / 100,
+              currency
+            });
+          }
+          debtors[i].cents -= rawTransferCents;
+          creditors[j].cents -= rawTransferCents;
           if (debtors[i].cents === 0) i++;
           if (creditors[j].cents === 0) j++;
         }
@@ -4493,7 +4546,7 @@
               <span class="font-bold text-slate-900 dark:text-white">${escapeHtml(s.to)}</span>
               <div class="text-xs font-extrabold text-indigo-600 dark:text-indigo-400 mt-0.5">${formatMoney(s.amount, s.currency)}</div>
             </div>
-            ${isSignedIn ? `
+            ${isSignedIn && ([String(s.from).toLowerCase(), String(s.to).toLowerCase()].includes(String(currentUser.username).toLowerCase())) ? `
               <button onclick="openSettlementModal(${jsArg(s.from)}, ${jsArg(s.to)}, ${s.amount}, ${jsArg(s.currency)})"
                 class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition shrink-0">
                 ${t('settleUpBtn')}
@@ -4570,6 +4623,11 @@
         const historyOpen = expandedHistory.has(exp.id);
         const canModify = isSignedIn && canModifyExpense(exp);
         const splitTooltip = expenseSplitTooltip(exp, displayValues);
+        const pendingSettlement = exp.isSettlement && exp.settlementStatus === 'pending';
+        const receiverName = splitMembers[0] || '';
+        const canConfirmSettlement = pendingSettlement
+          && isSignedIn
+          && String(receiverName).toLowerCase() === String(currentUser.username).toLowerCase();
         return `
           <div>
           <div class="group flex items-center gap-2 sm:gap-3 p-2.5 sm:p-3.5 rounded-xl bg-slate-50/80 hover:bg-slate-100/80 dark:bg-slate-800/40 dark:hover:bg-slate-800/80 border border-slate-200/70 dark:border-slate-800 transition">
@@ -4598,9 +4656,18 @@
                 </span>
                 ${foreignSubtitle}
                 <span class="block text-[10px] sm:text-[11px] text-slate-400">${escapeHtml(getCategoryLabel(exp.category))}</span>
+                ${pendingSettlement
+                  ? `<span class="block mt-1 px-1.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950 text-[10px] font-semibold text-amber-700 dark:text-amber-300">${t('settlementPendingLabel')}</span>`
+                  : ''}
               </span>
             </button>
 
+            ${canConfirmSettlement ? `
+              <button type="button" onclick="confirmPendingSettlement(${jsArg(exp.id)})"
+                class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold shrink-0 transition">
+                ${t('settlementConfirmBtn')}
+              </button>
+            ` : ''}
             ${canModify ? `
               <div class="flex items-center gap-1 opacity-80 sm:opacity-0 group-hover:opacity-100 transition">
                 ${!isSettle ? `
@@ -5081,6 +5148,10 @@
 
     window.openSettlementModal = async function(from, to, amount, currency) {
       if (!requireSignedIn() || !currentRoom) return;
+      const username = String(currentUser.username).toLowerCase();
+      const debtor = String(from).toLowerCase() === username;
+      const creditor = String(to).toLowerCase() === username;
+      if (!debtor && !creditor) return;
       const currentSettlements = computeBalancesAndDebts(currentRoom).settlements;
       const currencies = currentRoom.currencyMode === 'separate'
         ? Array.from(new Set(currentSettlements
@@ -5089,6 +5160,9 @@
         : Object.keys(CURRENCY_META);
       if (!currencies.includes(currency)) currencies.unshift(currency);
       pendingSettlement = { from, to, baseCap: amount, maxAmount: amount, rate: 1 };
+      pendingSettlement.mode = debtor && !creditor ? 'pending' : 'confirmed';
+      document.getElementById('settlementRequestBtn').classList.toggle('hidden', pendingSettlement.mode !== 'pending');
+      document.getElementById('settlementSaveBtn').classList.toggle('hidden', pendingSettlement.mode !== 'confirmed');
       document.getElementById('settlementFrom').textContent = from;
       document.getElementById('settlementTo').textContent = to;
       document.getElementById('settlementTitle').value = t('settlementDefaultTitle', { from, to });
@@ -5174,10 +5248,14 @@
       });
     };
 
-    window.saveSettlementPayment = async function(event) {
-      event.preventDefault();
+    window.saveSettlementPayment = async function(event, requestedStatus = null) {
+      if (event && event.preventDefault) event.preventDefault();
       if (!requireSignedIn() || !currentRoom || !pendingSettlement) return;
       const state = pendingSettlement;
+      const status = requestedStatus || 'confirmed';
+      const username = String(currentUser.username).toLowerCase();
+      if (status === 'pending' && String(state.to).toLowerCase() === username) return;
+      if (status === 'confirmed' && String(state.from).toLowerCase() !== username && String(state.to).toLowerCase() !== username) return;
       const from = state.from;
       const to = state.to;
       const currency = document.getElementById('settlementCurrency').value;
@@ -5226,7 +5304,11 @@
         createdAt: nowMs,
         updatedBy: null,
         updatedAt: null,
-        isSettlement: true
+        isSettlement: true,
+        settlementStatus: status,
+        settlementRequestedBy: status === 'pending' ? actor : '',
+        settlementConfirmedBy: status === 'confirmed' ? actor : '',
+        settlementConfirmedAt: status === 'confirmed' ? nowMs : null
       };
       const submit = event.submitter;
       if (submit) submit.disabled = true;
@@ -5239,11 +5321,37 @@
       if (!saved) return;
       closeSettlementModal();
       renderDashboard();
-      showToast(t('toastSettlementPartialRecorded', {
-        from,
-        to,
-        amount: formatMoney(amount, currency)
-      }), "🤝");
+      if (status === 'pending') {
+        showToast(t('settlementRequestSent'), "⏳");
+      } else {
+        showToast(t('toastSettlementPartialRecorded', {
+          from,
+          to,
+          amount: formatMoney(amount, currency)
+        }), "🤝");
+      }
+    };
+
+    window.confirmPendingSettlement = async function(id) {
+      if (!requireSignedIn() || !currentRoom) return;
+      const existing = (currentRoom.expenses || []).find(exp => exp.id === id);
+      if (!existing || !existing.isSettlement || existing.settlementStatus !== 'pending') return;
+      const receiver = Object.keys(existing.originalSplits && Object.keys(existing.originalSplits).length
+        ? existing.originalSplits
+        : existing.splits || {})[0];
+      if (!receiver || String(receiver).toLowerCase() !== String(currentUser.username).toLowerCase()) return;
+      const nowMs = Date.now();
+      const confirmed = {
+        ...existing,
+        settlementStatus: 'confirmed',
+        settlementConfirmedBy: currentUser.username,
+        settlementConfirmedAt: nowMs,
+        updatedBy: currentUser.username,
+        updatedAt: nowMs
+      };
+      if (!(await saveExpense(confirmed, { action: 'edited', before: existing }))) return;
+      showToast(t('settlementConfirmed'), "🤝");
+      renderDashboard();
     };
 
     window.deleteExpense = async function(id) {

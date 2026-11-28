@@ -11,6 +11,7 @@ SplitMate je webová aplikace pro sdílení skupinových výdajů a jejich jedno
 - Volba měnového režimu skupiny: přepočet do hlavní měny, nebo samostatné dluhy v jednotlivých měnách. Režim lze později změnit; dosavadní výdaje se přepočítají z původních částek.
 - Přehled čistých zůstatků a návrh plateb, které skupinu vyrovnají, po jednotlivých měnách, pokud je zapnut samostatný režim.
 - Zaznamenání částečné platby s vlastním popisem, částkou a měnou; částka je omezena aktuální výší navrženého dluhu.
+- Vyrovnání může dlužník odeslat k potvrzení věřiteli; věřitel může platbu potvrdit nebo vyrovnat dluh rovnou. Čekající platby se rezervují a sníží dostupný dluh do potvrzení.
 - Záznam historie změn jednotlivých výdajů a možnost zaznamenat provedenou platbu.
 - Statistiky skupiny: výdaje podle kategorie, částky zaplacené jednotlivými členy a aktuální bilance.
 - V záhlaví skupiny se vedle hlavní měny zobrazuje celková útrata; kliknutím na ni se rozbalí částky v jednotlivých měnách.
@@ -51,6 +52,7 @@ SplitMate is a web app for sharing group expenses and settling balances. Groups 
 - A group currency mode: convert expenses to the main currency or track debts separately for each currency. Group managers can change the mode later; past expenses are recalculated from their original amounts.
 - Net member balances and suggested transfers, shown separately by currency when that mode is selected.
 - Partial settlement payments with a custom description, amount, and currency, capped at the current suggested debt.
+- A debtor can submit a settlement for creditor confirmation; a creditor can confirm it or record it directly. Pending settlements reserve their amount until confirmed.
 - Per-expense change history and the ability to record a completed settlement payment.
 - Group statistics for spending by category, amounts paid by each member, and current balances.
 - The group header shows total spending beside the main currency; click it to see totals in each currency.
