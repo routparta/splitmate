@@ -232,8 +232,8 @@
     </div>
 
     <!-- Group Header Bar -->
-    <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-      <div>
+    <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200 dark:border-slate-800 flex flex-col lg:flex-row lg:items-stretch justify-between gap-4">
+      <div class="min-w-0 flex-1">
         <div class="flex items-center gap-2.5 flex-wrap">
           <h1 id="groupTitle" class="text-2xl font-extrabold tracking-tight">Group Name</h1>
           <button id="groupSpendButton" type="button" onclick="toggleGroupSpendBreakdown()" aria-expanded="false" aria-controls="groupSpendBreakdown"
@@ -256,7 +256,13 @@
           class="hidden mt-3 pt-3 border-t border-slate-200 dark:border-slate-700 space-y-2"></div>
       </div>
 
-      <div class="flex items-center gap-2 flex-wrap">
+      <button onclick="openExpenseModal()" id="mainAddExpenseBtn"
+        class="min-h-20 lg:min-h-0 lg:w-24 xl:w-28 shrink-0 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-5xl leading-none font-light shadow-sm shadow-indigo-500/20 flex items-center justify-center transition"
+        title="Add Expense" aria-label="Add Expense">
+        <span aria-hidden="true">+</span>
+      </button>
+
+      <div class="flex items-center justify-end lg:justify-end gap-2 flex-wrap lg:max-w-md">
         <button onclick="openGroupManageModal()" id="manageGroupBtn"
           class="hidden inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-violet-50 hover:bg-violet-100 dark:bg-violet-950/60 dark:hover:bg-violet-900/70 text-xs font-semibold text-violet-700 dark:text-violet-200 border border-violet-200/80 dark:border-violet-800 transition">
           <span>🛡️</span>
@@ -300,10 +306,6 @@
           <span data-i18n="shareLinkBtn">Share Link</span>
         </button>
 
-        <button onclick="openExpenseModal()" id="mainAddExpenseBtn"
-          class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm shadow-indigo-500/20 flex items-center gap-1.5 transition">
-          <span class="text-base leading-none">+</span> <span data-i18n="addExpenseBtn">Add Expense</span>
-        </button>
       </div>
     </div>
 
@@ -4446,6 +4448,9 @@
       const addMemberBtn = document.getElementById('addMemberActionBtn');
       const manageGroupBtn = document.getElementById('manageGroupBtn');
       const roleBadge = document.getElementById('groupRoleBadge');
+
+      addExpenseBtn.title = t('addExpenseBtn');
+      addExpenseBtn.setAttribute('aria-label', t('addExpenseBtn'));
 
       if (isSignedIn) {
         banner.classList.add('hidden');
