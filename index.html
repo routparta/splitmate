@@ -260,23 +260,20 @@
           <span data-i18n="manageGroupBtn">Manage Group</span>
         </button>
 
-        <button onclick="exportGroupBackup()"
-          class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 transition">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-          </svg>
-          <span data-i18n="exportBackupBtn">Export Backup</span>
-        </button>
-
-        <button onclick="exportCurrentExpensesCsv()"
-          class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 transition">
-          <span data-i18n="exportExpensesCsvBtn">Expenses CSV</span>
-        </button>
-
-        <button onclick="exportSettlementCsv()"
-          class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 transition">
-          <span data-i18n="exportSettlementCsvBtn">Settlement CSV</span>
-        </button>
+        <div class="relative">
+          <button type="button" onclick="toggleTransferMenu()"
+            class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 transition">
+            <span aria-hidden="true">⇄</span>
+            <span data-i18n="transferMenuBtn">Import / Export</span>
+          </button>
+          <div id="transferMenu" class="hidden absolute right-0 mt-2 w-56 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl p-1.5 z-40">
+            <button type="button" onclick="closeTransferMenu(); triggerImportFile()" class="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800" data-i18n="importBackupBtn">Import backup / CSV</button>
+            <div class="my-1 border-t border-slate-200 dark:border-slate-700"></div>
+            <button type="button" onclick="closeTransferMenu(); exportGroupBackup()" class="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800" data-i18n="exportBackupBtn">Export backup</button>
+            <button type="button" onclick="closeTransferMenu(); exportCurrentExpensesCsv()" class="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800" data-i18n="exportExpensesCsvBtn">Expenses CSV</button>
+            <button type="button" onclick="closeTransferMenu(); exportSettlementCsv()" class="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800" data-i18n="exportSettlementCsvBtn">Settlement CSV</button>
+          </div>
+        </div>
 
         <button onclick="openGroupStats()"
           class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/70 text-xs font-semibold text-indigo-700 dark:text-indigo-200 transition">
@@ -288,14 +285,6 @@
           class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 transition">
           <span aria-hidden="true">🕘</span>
           <span data-i18n="groupHistoryBtn">History</span>
-        </button>
-
-        <button onclick="triggerImportFile()" id="groupImportBtn"
-          class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 transition">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-          </svg>
-          <span data-i18n="importBtnShort">Import</span>
         </button>
 
         <button onclick="openAddMemberModal()" id="addMemberActionBtn"
@@ -615,6 +604,16 @@
       </div>
       <form onsubmit="handleChangeOwnPassword(event)" class="space-y-4">
         <div>
+          <label data-i18n="profilePhotoLabel" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Profile photo</label>
+          <div class="flex items-center gap-3">
+            <div id="profilePhotoPreview" class="w-14 h-14 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 flex items-center justify-center text-xl font-bold overflow-hidden"></div>
+            <div class="flex flex-col gap-1.5">
+              <input type="file" id="profilePhotoInput" accept="image/*" onchange="handleProfilePhotoSelected(event)" class="block text-xs" />
+              <button type="button" onclick="removeProfilePhoto()" data-i18n="removePhotoBtn" class="text-left text-xs font-semibold text-rose-600 dark:text-rose-400">Remove photo</button>
+            </div>
+          </div>
+        </div>
+        <div>
           <label data-i18n="currentPasswordLabel" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Current Password</label>
           <input type="password" id="currentPwdInput" required
             class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
@@ -731,8 +730,8 @@
               class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
           </div>
           <div class="col-span-4">
-            <label data-i18n="dateLabel" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Date</label>
-            <input type="date" id="expDate" required
+            <label data-i18n="dateTimeLabel" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Date and time</label>
+            <input type="datetime-local" id="expDate" required
               class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
           </div>
         </div>
@@ -765,7 +764,7 @@
             <label data-i18n="categoryLabel" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Category</label>
             <select id="expCategory" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
               <option value="Food & Drinks" data-i18n="catFoodOption">🍔 Food & Drinks</option>
-              <option value="Transport" data-i18n="catTransportOption">🚕 Transport</option>
+              <option value="Transport" data-i18n="catTransportOption" selected>🚕 Transport</option>
               <option value="Accommodation" data-i18n="catAccommodationOption">🏨 Accommodation</option>
               <option value="Activities" data-i18n="catActivitiesOption">🎟️ Activities</option>
               <option value="Groceries" data-i18n="catGroceriesOption">🛒 Groceries</option>
@@ -927,6 +926,13 @@
         exportBackupBtn: "Export Backup",
         exportExpensesCsvBtn: "Expenses CSV",
         exportSettlementCsvBtn: "Settlement CSV",
+        transferMenuBtn: "Import / Export",
+        dateTimeLabel: "Date and time",
+        profilePhotoLabel: "Profile photo",
+        removePhotoBtn: "Remove photo",
+        photoUpdated: "Profile photo updated.",
+        splitForText: "Paid for: {names}",
+        openExpenseLink: "Open expense",
         groupStatsBtn: "Statistics",
         groupHistoryBtn: "History",
         backToGroupBtn: "← Back to group",
@@ -1213,6 +1219,13 @@
         exportBackupBtn: "Exportovat zálohu",
         exportExpensesCsvBtn: "Výdaje CSV",
         exportSettlementCsvBtn: "Vyrovnání CSV",
+        transferMenuBtn: "Import / Export",
+        dateTimeLabel: "Datum a čas",
+        profilePhotoLabel: "Profilová fotka",
+        removePhotoBtn: "Odstranit fotku",
+        photoUpdated: "Profilová fotka byla aktualizována.",
+        splitForText: "Placeno za: {names}",
+        openExpenseLink: "Otevřít výdaj",
         groupStatsBtn: "Statistiky",
         groupHistoryBtn: "Historie",
         backToGroupBtn: "← Zpět do skupiny",
@@ -1562,6 +1575,7 @@
 
     function setCurrentUser(user) {
       currentUser = user;
+      if (user) profilePhotoCache[String(user.username).toLowerCase()] = user.photoUrl || '';
       renderAuthHeader();
       if (currentRoom) renderDashboard();
     }
@@ -1577,7 +1591,8 @@
           uid: fbUser.uid,
           username: String(p.username).trim().toLowerCase(),
           email: p.email || fbUser.email || '',
-          isAdmin: p.role === 'admin'
+          isAdmin: p.role === 'admin',
+          photoUrl: p.photoUrl || ''
         };
       } catch (err) {
         console.warn("Could not load user profile:", err);
@@ -1669,6 +1684,32 @@
       return isGroupManager(targetRoom, user);
     }
 
+    const profilePhotoCache = {};
+
+    function profileAvatarHtml(username, sizeClass = 'w-7 h-7') {
+      const name = String(username || '?');
+      const photoUrl = profilePhotoCache[name.toLowerCase()];
+      if (photoUrl) {
+        return `<img src="${escapeHtml(photoUrl)}" alt="${escapeHtml(name)}" class="${sizeClass} rounded-full object-cover border border-slate-200 dark:border-slate-700" />`;
+      }
+      return `<span class="${sizeClass} rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 flex items-center justify-center text-xs font-bold">${escapeHtml(name.charAt(0).toUpperCase())}</span>`;
+    }
+
+    async function loadProfilePhoto(username) {
+      const key = String(username || '').trim().toLowerCase();
+      if (!key || !(cloudReady && db) || Object.prototype.hasOwnProperty.call(profilePhotoCache, key)) return;
+      profilePhotoCache[key] = '';
+      try {
+        const nameSnap = await getDoc(doc(db, 'splitmate_usernames', key));
+        if (!nameSnap.exists()) return;
+        const profileSnap = await getDoc(doc(db, 'splitmate_profiles', nameSnap.data().uid));
+        if (profileSnap.exists()) profilePhotoCache[key] = String(profileSnap.data().photoUrl || '');
+      } catch (err) {
+        console.warn("Could not load profile photo:", err);
+      }
+      if (currentRoom) renderDashboard();
+    }
+
     function renderAuthHeader() {
       const container = document.getElementById('authHeaderControls');
       if (!container) return;
@@ -1696,7 +1737,7 @@
           ${adminBtnHtml}
           <button onclick="openChangePasswordModal()" title="${t('changePwdModalTitle')}"
             class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 transition">
-            <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+            ${profileAvatarHtml(currentUser.username, 'w-6 h-6')}
             <span class="max-w-[85px] truncate">${escapeHtml(currentUser.username)}</span>
             <span class="text-[10px] text-slate-400 hidden sm:inline">🔑</span>
           </button>
@@ -1802,7 +1843,63 @@
       document.getElementById('newPwdInput').value = '';
       document.getElementById('confirmPwdInput').value = '';
       document.getElementById('changePwdError').classList.add('hidden');
+      const preview = document.getElementById('profilePhotoPreview');
+      if (currentUser.photoUrl) {
+        preview.innerHTML = `<img src="${escapeHtml(currentUser.photoUrl)}" alt="${escapeHtml(currentUser.username)}" class="w-full h-full object-cover" />`;
+      } else {
+        preview.innerHTML = escapeHtml(currentUser.username.charAt(0).toUpperCase());
+      }
+      document.getElementById('profilePhotoInput').value = '';
       document.getElementById('changePasswordModal').classList.remove('hidden');
+    };
+
+    window.handleProfilePhotoSelected = async function(event) {
+      if (!currentUser || !db) return;
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      if (!file.type.startsWith('image/')) return;
+      try {
+        const bitmap = await createImageBitmap(file);
+        const size = 256;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const context = canvas.getContext('2d');
+        const scale = Math.max(size / bitmap.width, size / bitmap.height);
+        const width = bitmap.width * scale;
+        const height = bitmap.height * scale;
+        context.drawImage(bitmap, (size - width) / 2, (size - height) / 2, width, height);
+        const photoUrl = canvas.toDataURL('image/jpeg', 0.78);
+        await updateDoc(doc(db, 'splitmate_profiles', currentUser.uid), { photoUrl });
+        currentUser.photoUrl = photoUrl;
+        profilePhotoCache[currentUser.username.toLowerCase()] = photoUrl;
+        document.getElementById('profilePhotoPreview').innerHTML =
+          `<img src="${escapeHtml(photoUrl)}" alt="${escapeHtml(currentUser.username)}" class="w-full h-full object-cover" />`;
+        renderAuthHeader();
+        if (currentRoom) renderDashboard();
+        showToast(t('photoUpdated'), "📷");
+      } catch (err) {
+        console.error("Could not update profile photo:", err);
+        showToast(t('toastCloudSaveFailed'), "⚠️");
+      }
+    };
+
+    window.removeProfilePhoto = async function() {
+      if (!currentUser || !db) return;
+      try {
+        await updateDoc(doc(db, 'splitmate_profiles', currentUser.uid), { photoUrl: '' });
+        currentUser.photoUrl = '';
+        profilePhotoCache[currentUser.username.toLowerCase()] = '';
+        document.getElementById('profilePhotoPreview').innerHTML =
+          escapeHtml(currentUser.username.charAt(0).toUpperCase());
+        document.getElementById('profilePhotoInput').value = '';
+        renderAuthHeader();
+        if (currentRoom) renderDashboard();
+        showToast(t('photoUpdated'), "📷");
+      } catch (err) {
+        console.error("Could not remove profile photo:", err);
+        showToast(t('toastCloudSaveFailed'), "⚠️");
+      }
     };
 
     window.closeChangePasswordModal = function() {
@@ -1875,9 +1972,9 @@
         return `
           <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
             <div class="flex items-center gap-2 min-w-0">
-              <span class="w-7 h-7 rounded-lg bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-300 text-xs font-bold flex items-center justify-center shrink-0">
-                ${escapeHtml(String(u.username || '?').charAt(0).toUpperCase())}
-              </span>
+              ${u.photoUrl
+                ? `<img src="${escapeHtml(u.photoUrl)}" alt="${escapeHtml(u.username)}" class="w-7 h-7 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0" />`
+                : `<span class="w-7 h-7 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-300 text-xs font-bold flex items-center justify-center shrink-0">${escapeHtml(String(u.username || '?').charAt(0).toUpperCase())}</span>`}
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5">
                   <span class="text-sm font-semibold truncate">${escapeHtml(u.username)}</span>
@@ -2246,15 +2343,25 @@
 
     function formatDisplayDate(dateStr) {
       if (!dateStr) return '';
-      const parts = dateStr.split('-');
+      const dateOnly = String(dateStr).slice(0, 10);
+      const parts = dateOnly.split('-');
       if (parts.length !== 3) return dateStr;
       const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
       if (isNaN(d.getTime())) return dateStr;
-      return d.toLocaleDateString(currentLang === 'cs' ? 'cs-CZ' : 'en-US', {
+      const dateText = d.toLocaleDateString(currentLang === 'cs' ? 'cs-CZ' : 'en-US', {
         year: 'numeric',
         month: 'short',
         day: 'numeric'
       });
+      const timeMatch = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(:\d{2})?$/.exec(String(dateStr));
+      return timeMatch ? `${dateText} ${timeMatch[2]}` : dateText;
+    }
+
+    function formatExpenseDate(dateStr) {
+      if (!dateStr) return '';
+      const dateText = formatDisplayDate(dateStr);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr))) return `${dateText} 00:00`;
+      return dateText;
     }
 
     function formatTimestamp(ts) {
@@ -2353,7 +2460,7 @@
       return map;
     }
 
-    // Flatten month map -> sorted list (oldest first); de-duplicates by id (newest edit wins).
+    // Flatten month map -> sorted list (newest first); de-duplicates by id (newest edit wins).
     // mode 'active' hides soft-deleted expenses, mode 'deleted' returns only those.
     function assembleExpenses(map, mode = 'active') {
       if (!map) map = monthsCache;
@@ -2367,10 +2474,15 @@
       }));
       return Array.from(byId.values())
         .filter(e => mode === 'deleted' ? Boolean(e.deleted) : !e.deleted)
-        .sort((a, b) =>
-          String(a.date || '').localeCompare(String(b.date || '')) ||
-          Number(a.createdAt || 0) - Number(b.createdAt || 0)
-        );
+        .sort((a, b) => {
+          const aDate = /^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2})?/.test(a.date || '')
+            ? new Date(String(a.date).replace(' ', 'T')).getTime()
+            : 0;
+          const bDate = /^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2})?/.test(b.date || '')
+            ? new Date(String(b.date).replace(' ', 'T')).getTime()
+            : 0;
+          return (bDate || Number(b.createdAt || 0)) - (aDate || Number(a.createdAt || 0));
+        });
     }
 
     function pruneEmptyMonths(map) {
@@ -2930,7 +3042,10 @@
           <article class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70">
             <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-1">
               <div class="min-w-0">
-                <div class="font-semibold text-sm truncate">${escapeHtml(title)}</div>
+                <button type="button" onclick="openExpenseFromHistory(${jsArg(expense.id)})"
+                  class="font-semibold text-sm truncate text-left text-indigo-600 dark:text-indigo-400 hover:underline" title="${t('openExpenseLink')}">
+                  ${escapeHtml(title)}
+                </button>
                 <div class="text-xs text-slate-500 dark:text-slate-400 mt-1">
                   <strong>${escapeHtml(entry.actor || '—')}</strong>
                   ${t(labels[entry.action] || 'histEdited')}
@@ -2996,6 +3111,23 @@
       historyPageRequest++;
       document.getElementById('historyView').classList.add('hidden');
       document.getElementById('groupView').classList.remove('hidden');
+    };
+
+    window.openExpenseFromHistory = function(expenseId) {
+      if (!currentRoom) return;
+      const expense = (currentRoom.expenses || []).find(exp => exp.id === expenseId);
+      closeHistoryPage();
+      if (!expense) {
+        showToast(t('toastExpenseGone'), "⚠️");
+        return;
+      }
+      expandedHistory.add(expenseId);
+      renderDashboard();
+      setTimeout(() => {
+        document.querySelectorAll('[data-hist-id]').forEach(el => {
+          if (el.dataset.histId === expenseId) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
+      }, 100);
     };
 
     async function loadRoomByCode(code, { withExpenses = true } = {}) {
@@ -3072,6 +3204,12 @@
     }
 
     // --- Export & Import Group Backups ---
+    window.toggleTransferMenu = function() {
+      document.getElementById('transferMenu').classList.toggle('hidden');
+    };
+    window.closeTransferMenu = function() {
+      document.getElementById('transferMenu').classList.add('hidden');
+    };
     let leftAltPressed = false;
     window.addEventListener('keydown', event => {
       if (event.code === 'AltLeft') leftAltPressed = true;
@@ -3095,6 +3233,12 @@
 
     window.addEventListener('keydown', event => {
       if (event.key !== 'Escape') return;
+      const transferMenu = document.getElementById('transferMenu');
+      if (transferMenu && !transferMenu.classList.contains('hidden')) {
+        event.preventDefault();
+        closeTransferMenu();
+        return;
+      }
       const modalId = Object.keys(modalDismissActions).reverse().find(id => {
         const modal = document.getElementById(id);
         return modal && !modal.classList.contains('hidden');
@@ -3102,13 +3246,6 @@
       if (!modalId) return;
       event.preventDefault();
       modalDismissActions[modalId]();
-    });
-
-    window.addEventListener('click', event => {
-      const modalId = Object.keys(modalDismissActions).find(id =>
-        event.target === document.getElementById(id)
-      );
-      if (modalId) modalDismissActions[modalId]();
     });
 
     function exportTimestamp() {
@@ -3277,7 +3414,8 @@
     window.exportSettlementCsv = function() {
       if (!currentRoom) return;
       const { settlements } = computeBalancesAndDebts(currentRoom);
-      const today = new Date().toISOString().slice(0, 10);
+      const now = new Date();
+      const today = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
       const rows = [[
         'type', 'format', 'group_name', 'group_currency', 'group_members',
         'currency_mode', 'date', 'description', 'amount', 'paid_by', 'split_member',
@@ -4085,6 +4223,7 @@
     // --- Render Active Group Dashboard ---
     window.renderDashboard = function() {
       if (!currentRoom) return;
+      (currentRoom.members || []).forEach(member => loadProfilePhoto(member));
       const curr = currentRoom.currency;
       const isSignedIn = Boolean(currentUser);
       const userIsManager = isGroupManager(currentRoom);
@@ -4136,7 +4275,7 @@
         return `
           <button type="button" onclick="openMemberActions(${jsArg(m)})" title="${t('memberActionsTitle', { member: escapeHtml(m) })}"
             class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-100 dark:bg-slate-800 dark:hover:bg-indigo-950 text-xs font-medium text-slate-700 dark:text-slate-300 transition">
-            <span class="w-4 h-4 rounded-full bg-indigo-500/20 text-indigo-600 dark:text-indigo-300 text-[10px] font-bold flex items-center justify-center">${escapeHtml(m.charAt(0).toUpperCase())}</span>
+            ${profileAvatarHtml(m, 'w-5 h-5')}
             ${escapeHtml(m)}
             ${isMgrMember ? `<span title="${t('roleManagerBadge')}" class="text-[10px] text-violet-600 dark:text-violet-400">🛡️</span>` : ''}
           </button>
@@ -4225,7 +4364,15 @@
         document.getElementById('expenseDateTo').value
       );
       document.getElementById('expenseDateFilterError').classList.toggle('hidden', dateBounds.valid);
-      const expenses = [...(currentRoom.expenses || [])].reverse().filter(exp => {
+      const expenses = [...(currentRoom.expenses || [])].sort((a, b) => {
+        const aDate = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2})?/.test(a.date || '')
+          ? new Date(String(a.date).replace(' ', 'T')).getTime()
+          : 0;
+        const bDate = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2})?/.test(b.date || '')
+          ? new Date(String(b.date).replace(' ', 'T')).getTime()
+          : 0;
+        return (bDate || Number(b.createdAt || 0)) - (aDate || Number(a.createdAt || 0));
+      }).filter(exp => {
         if (!dateBounds.valid) return false;
         const expenseDate = exp.date || '';
         if (dateBounds.fromDate && (!expenseDate || expenseDate < dateBounds.fromDate)) return false;
@@ -4272,7 +4419,7 @@
         if (creatorName || createdTimeStr) {
           auditParts.push(t('createdMeta', {
             user: creatorName ? `<strong>${escapeHtml(creatorName)}</strong>` : '—',
-            time: createdTimeStr || formatDisplayDate(exp.date)
+            time: createdTimeStr || formatExpenseDate(exp.date)
           }));
         }
         if (exp.updatedAt && (editorName || editedTimeStr)) {
@@ -4303,8 +4450,8 @@
                   </span>
                   <span class="block text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
                     ${isSettle
-                      ? `${t('paidToText', { from: `<strong>${escapeHtml(exp.paidBy)}</strong>`, to: `<strong>${escapeHtml(receiver)}</strong>` })} • ${formatDisplayDate(exp.date)}`
-                      : `${t('paidByText', { name: `<strong>${escapeHtml(exp.paidBy)}</strong>` })} • ${t('splitWaysText', { n: splitMembers.length })} • ${formatDisplayDate(exp.date)}`
+                      ? `${t('paidToText', { from: `<strong>${escapeHtml(exp.paidBy)}</strong>`, to: `<strong>${escapeHtml(receiver)}</strong>` })} • ${formatExpenseDate(exp.date)}`
+                      : `${t('paidByText', { name: `<strong>${escapeHtml(exp.paidBy)}</strong>` })} • ${t('splitForText', { names: escapeHtml(splitMembers.join(', ')) })} • ${formatExpenseDate(exp.date)}`
                     }
                   </span>
                   ${auditHtml}
@@ -4434,7 +4581,10 @@
         const expAmt = exp.originalAmount !== undefined ? exp.originalAmount : exp.amount;
         document.getElementById('expCurrency').value = expCurr;
         document.getElementById('expAmount').value = expAmt;
-        document.getElementById('expDate').value = exp.date;
+        const editDate = /^\d{4}-\d{2}-\d{2}$/.test(exp.date || '')
+          ? `${exp.date}T00:00`
+          : String(exp.date || '').replace(' ', 'T').slice(0, 16);
+        document.getElementById('expDate').value = editDate;
         document.getElementById('expPaidBy').value = exp.paidBy;
         document.getElementById('expCategory').value = exp.category;
 
@@ -4451,8 +4601,10 @@
         document.getElementById('expTitle').value = '';
         document.getElementById('expCurrency').value = currentRoom.currency;
         document.getElementById('expAmount').value = '';
-        document.getElementById('expDate').value = new Date().toISOString().split('T')[0];
-        document.getElementById('expCategory').value = 'Food & Drinks';
+        const now = new Date();
+        const localNow = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+        document.getElementById('expDate').value = localNow;
+        document.getElementById('expCategory').value = 'Transport';
 
         if (currentUser) {
           const matchedMember = currentRoom.members.find(m => m.toLowerCase() === currentUser.username.toLowerCase());
@@ -4899,7 +5051,10 @@
         originalAmount: amount,
         originalCurrency: currency,
         exchangeRate: rate,
-        date: new Date().toISOString().split('T')[0],
+        date: (() => {
+          const now = new Date();
+          return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+        })(),
         paidBy: from,
         category: 'Settlement',
         splitMode: 'exact',

@@ -32,9 +32,12 @@ service cloud.firestore {
 
     // User profiles (created by the admin only)
     match /splitmate_profiles/{uid} {
-      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow get: if isRegistered();
       allow list: if isAdmin();
-      allow create, update: if isAdmin();
+      allow create: if isAdmin();
+      allow update: if isAdmin()
+        || (request.auth.uid == uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['photoUrl']));
       allow delete: if isAdmin() && uid != request.auth.uid;
     }
 
