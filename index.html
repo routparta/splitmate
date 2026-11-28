@@ -352,26 +352,61 @@
 
       <!-- Right Column: Expense & Activity Feed (7 cols) -->
       <div class="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
-          <h2 data-i18n="expensesActivityTitle" class="text-base font-bold">Expenses & Activity</h2>
-          <div class="flex items-center gap-2">
-            <input type="text" id="expenseSearch" oninput="renderDashboard()" data-i18n-placeholder="searchPlaceholder" placeholder="Search..."
-              class="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 w-36 sm:w-44" />
-            <select id="categoryFilter" onchange="renderDashboard()"
-              class="px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
-              <option value="all" data-i18n="catAll">All Categories</option>
-              <option value="Food & Drinks" data-i18n="catFood">Food & Drinks</option>
-              <option value="Transport" data-i18n="catTransport">Transport</option>
-              <option value="Accommodation" data-i18n="catAccommodation">Accommodation</option>
-              <option value="Activities" data-i18n="catActivities">Activities</option>
-              <option value="Groceries" data-i18n="catGroceries">Groceries</option>
-              <option value="Other" data-i18n="catOther">Other</option>
-              <option value="Settlement" data-i18n="catSettlement">Settlements</option>
-            </select>
+        <div class="flex flex-col gap-3 mb-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <h2 data-i18n="expensesActivityTitle" class="text-base font-bold">Expenses & Activity</h2>
+            <div class="flex items-center gap-2">
+              <input type="text" id="expenseSearch" oninput="renderDashboard()" data-i18n-placeholder="searchPlaceholder" placeholder="Search..."
+                class="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 w-36 sm:w-44" />
+              <select id="categoryFilter" onchange="renderDashboard()"
+                class="px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="all" data-i18n="catAll">All Categories</option>
+                <option value="Food & Drinks" data-i18n="catFood">Food & Drinks</option>
+                <option value="Transport" data-i18n="catTransport">Transport</option>
+                <option value="Accommodation" data-i18n="catAccommodation">Accommodation</option>
+                <option value="Activities" data-i18n="catActivities">Activities</option>
+                <option value="Groceries" data-i18n="catGroceries">Groceries</option>
+                <option value="Other" data-i18n="catOther">Other</option>
+                <option value="Settlement" data-i18n="catSettlement">Settlements</option>
+              </select>
+            </div>
+          </div>
+          <div class="flex flex-col gap-1">
+          <div class="flex flex-wrap items-end gap-2">
+            <label class="text-[11px] text-slate-500 dark:text-slate-400">
+              <span class="block mb-1" data-i18n="expenseDateFilterLabel">Filter by date</span>
+              <select id="expenseDateMode" onchange="handleExpenseDateModeChange()"
+                class="px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="all" data-i18n="expenseDateAll">All dates</option>
+                <option value="recent" data-i18n="expenseDateRecent">Last X days</option>
+                <option value="range" data-i18n="expenseDateRange">Custom range</option>
+              </select>
+            </label>
+            <label id="expenseRecentDaysControl" class="hidden text-[11px] text-slate-500 dark:text-slate-400">
+              <span class="block mb-1" data-i18n="expenseDateDaysLabel">Days</span>
+              <input id="expenseRecentDays" type="number" min="1" max="365000" value="7" oninput="renderDashboard()"
+                class="w-24 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </label>
+            <div id="expenseDateRangeControls" class="hidden flex flex-wrap items-end gap-2">
+              <label class="text-[11px] text-slate-500 dark:text-slate-400">
+                <span class="block mb-1" data-i18n="expenseDateFrom">From</span>
+                <input id="expenseDateFrom" type="date" onchange="renderDashboard()"
+                  class="px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </label>
+              <label class="text-[11px] text-slate-500 dark:text-slate-400">
+                <span class="block mb-1" data-i18n="expenseDateTo">To</span>
+                <input id="expenseDateTo" type="date" onchange="renderDashboard()"
+                  class="px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </label>
+            </div>
+          </div>
+          <div id="expenseDateFilterError" class="hidden text-[11px] text-rose-600 dark:text-rose-400" data-i18n="expenseDateInvalid">
+            Enter a positive number of days and a valid date range.
+          </div>
           </div>
         </div>
 
-        <div id="expensesFeed" class="space-y-3">
+        <div id="expensesFeed" class="space-y-2 sm:space-y-3">
           <!-- Expenses rendered here -->
         </div>
       </div>
@@ -989,6 +1024,14 @@
         settledLabel: "settled",
         expensesActivityTitle: "Expenses & Activity",
         searchPlaceholder: "Search...",
+        expenseDateFilterLabel: "Filter by date",
+        expenseDateAll: "All dates",
+        expenseDateRecent: "Last X days",
+        expenseDateRange: "Custom range",
+        expenseDateDaysLabel: "Days",
+        expenseDateFrom: "From",
+        expenseDateTo: "To",
+        expenseDateInvalid: "Enter a positive number of days and a valid date range.",
         catAll: "All Categories",
         catFood: "Food & Drinks",
         catTransport: "Transport",
@@ -1099,8 +1142,6 @@
         toastNoPermission: "You don't have permission to do that.",
         toastNotAllowedExpense: "Only the creator of this expense or a group manager can do that.",
         toastExpenseGone: "This expense was already deleted.",
-        historyBtn: "History",
-        historyHide: "Hide history",
         historyLoading: "Loading history…",
         historyEmpty: "No recorded history for this expense.",
         historyLoadError: "Could not load the history.",
@@ -1136,6 +1177,8 @@
         confirmDeleteEntry: "Delete this entry?",
         toastBackupExported: "Backup exported ({file})",
         toastCsvExported: "CSV exported ({file})",
+        toastExportFailed: "Could not save the export.",
+        exportFileNamePrompt: "Enter the export file name:",
         toastSettlementCsvImported: "Settlement CSV imported as a new group: {name}",
         toastInvalidSettlementCsv: "Invalid settlement CSV. Please use a SplitMate settlement CSV export.",
         toastExpenseVerifyFailed: "The save was sent, but verification could not confirm it. Refresh the group before trying again.",
@@ -1266,6 +1309,14 @@
         settledLabel: "vyrovnáno",
         expensesActivityTitle: "Výdaje a aktivita",
         searchPlaceholder: "Hledat...",
+        expenseDateFilterLabel: "Filtrovat podle data",
+        expenseDateAll: "Všechna data",
+        expenseDateRecent: "Posledních X dní",
+        expenseDateRange: "Vlastní rozsah",
+        expenseDateDaysLabel: "Počet dní",
+        expenseDateFrom: "Od",
+        expenseDateTo: "Do",
+        expenseDateInvalid: "Zadejte kladný počet dní a platný rozsah dat.",
         catAll: "Všechny kategorie",
         catFood: "Jídlo a pití",
         catTransport: "Doprava",
@@ -1376,8 +1427,6 @@
         toastNoPermission: "K tomu nemáte oprávnění.",
         toastNotAllowedExpense: "To může udělat jen autor výdaje nebo správce skupiny.",
         toastExpenseGone: "Tento výdaj už byl smazán.",
-        historyBtn: "Historie",
-        historyHide: "Skrýt historii",
         historyLoading: "Načítám historii…",
         historyEmpty: "Pro tento výdaj není zaznamenána žádná historie.",
         historyLoadError: "Historii se nepodařilo načíst.",
@@ -1413,6 +1462,8 @@
         confirmDeleteEntry: "Opravdu smazat tuto položku?",
         toastBackupExported: "Záloha exportována ({file})",
         toastCsvExported: "CSV exportováno ({file})",
+        toastExportFailed: "Export se nepodařilo uložit.",
+        exportFileNamePrompt: "Zadejte název exportovaného souboru:",
         toastSettlementCsvImported: "CSV vyrovnání bylo importováno jako nová skupina: {name}",
         toastInvalidSettlementCsv: "Neplatné CSV vyrovnání. Použijte export CSV vyrovnání ze SplitMate.",
         toastExpenseVerifyFailed: "Uložení bylo odesláno, ale nepodařilo se ho ověřit. Před opakováním obnovte skupinu.",
@@ -2755,6 +2806,31 @@
       renderDashboard();
     };
 
+    window.handleExpenseDateModeChange = function() {
+      const mode = document.getElementById('expenseDateMode').value;
+      document.getElementById('expenseRecentDaysControl').classList.toggle('hidden', mode !== 'recent');
+      document.getElementById('expenseDateRangeControls').classList.toggle('hidden', mode !== 'range');
+      renderDashboard();
+    };
+
+    function getExpenseDateBounds(mode, daysValue, fromValue, toValue) {
+      if (mode === 'range') {
+        const fromDate = fromValue || '';
+        const toDate = toValue || '';
+        return { fromDate, toDate, valid: !fromDate || !toDate || fromDate <= toDate };
+      }
+      if (mode !== 'recent') return { fromDate: '', toDate: '', valid: true };
+
+      const days = Number(daysValue);
+      if (!Number.isInteger(days) || days < 1 || days > 365000) {
+        return { fromDate: '', toDate: '', valid: false };
+      }
+      const toDate = new Date().toISOString().slice(0, 10);
+      const from = new Date(`${toDate}T00:00:00.000Z`);
+      from.setUTCDate(from.getUTCDate() - days + 1);
+      return { fromDate: from.toISOString().slice(0, 10), toDate, valid: true };
+    }
+
     let historyPageRequest = 0;
 
     function expenseInvolvesMember(expense, member) {
@@ -2941,7 +3017,20 @@
     }
 
     // --- Export & Import JSON Group Backup ---
-    window.exportGroupBackup = function() {
+    let leftAltPressed = false;
+    window.addEventListener('keydown', event => {
+      if (event.code === 'AltLeft') leftAltPressed = true;
+    });
+    window.addEventListener('keyup', event => {
+      if (event.code === 'AltLeft') leftAltPressed = false;
+    });
+    window.addEventListener('blur', () => { leftAltPressed = false; });
+
+    function exportTimestamp() {
+      return new Date().toISOString().replace(/[:.]/g, '-');
+    }
+
+    window.exportGroupBackup = async function() {
       if (!currentRoom) return;
       const exportPayload = {
         app: "SplitMate",
@@ -2962,24 +3051,9 @@
 
       const jsonStr = JSON.stringify(exportPayload, null, 2);
       const blob = new Blob([jsonStr], { type: "application/json;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-
-      const safeName = (currentRoom.name || 'group')
-        .toLowerCase()
-        .replace(/[^a-z0-9À-ſ]+/gi, '-')
-        .replace(/^-+|-+$/g, '') || 'group';
-      const dateStamp = new Date().toISOString().split('T')[0];
-      const fileName = `splitmate-${safeName}-${dateStamp}.json`;
-
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = fileName;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-
-      showToast(t('toastBackupExported', { file: fileName }), "💾");
+      const fileName = `splitmate-${groupExportBaseName()}-${exportTimestamp()}.json`;
+      const savedFileName = await saveExportFile(fileName, blob, "application/json");
+      if (savedFileName) showToast(t('toastBackupExported', { file: savedFileName }), "💾");
     };
 
     function csvCell(value) {
@@ -2993,17 +3067,57 @@
         .replace(/^-+|-+$/g, '') || 'group';
     }
 
-    function downloadCsv(fileName, rows) {
+    async function saveExportFile(fileName, blob, mimeType) {
+      try {
+        if (leftAltPressed) {
+          if (typeof window.showSaveFilePicker === 'function') {
+            const extension = fileName.slice(fileName.lastIndexOf('.') + 1);
+            const handle = await window.showSaveFilePicker({
+              suggestedName: fileName,
+              types: [{
+                description: mimeType === 'application/json' ? 'JSON file' : 'CSV file',
+                accept: { [mimeType]: [`.${extension}`] }
+              }]
+            });
+            const writable = await handle.createWritable();
+            await writable.write(blob);
+            await writable.close();
+            return handle.name || fileName;
+          }
+
+          const enteredName = window.prompt(t('exportFileNamePrompt'), fileName);
+          if (enteredName === null) return false;
+          const extension = fileName.slice(fileName.lastIndexOf('.') + 1);
+          const chosenName = enteredName.trim();
+          if (chosenName) {
+            fileName = chosenName.toLowerCase().endsWith(`.${extension.toLowerCase()}`)
+              ? chosenName
+              : `${chosenName}.${extension}`;
+          }
+        }
+
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = fileName;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        return fileName;
+      } catch (error) {
+        if (error && error.name === 'AbortError') return false;
+        console.error("Could not save export:", error);
+        showToast(t('toastExportFailed'), "⚠️");
+        return false;
+      }
+    }
+
+    async function downloadCsv(fileName, rows) {
       const csv = '\uFEFF' + rows.map(row => row.map(csvCell).join(',')).join('\r\n');
-      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = fileName;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-      showToast(t('toastCsvExported', { file: fileName }), "📄");
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+      const savedFileName = await saveExportFile(fileName, blob, 'text/csv');
+      if (savedFileName) showToast(t('toastCsvExported', { file: savedFileName }), "📄");
     }
 
     window.exportCurrentExpensesCsv = function() {
@@ -3030,7 +3144,7 @@
           Boolean(exp.isSettlement)
         ]);
       });
-      const fileName = `splitmate-${groupExportBaseName()}-expenses-${new Date().toISOString().slice(0, 10)}.csv`;
+      const fileName = `splitmate-${groupExportBaseName()}-expenses-${exportTimestamp()}.csv`;
       downloadCsv(fileName, rows);
     };
 
@@ -3066,7 +3180,7 @@
         ]);
       });
 
-      const fileName = `splitmate-${groupExportBaseName()}-settlement-${today}.csv`;
+      const fileName = `splitmate-${groupExportBaseName()}-settlement-${exportTimestamp()}.csv`;
       downloadCsv(fileName, rows);
     };
 
@@ -3877,7 +3991,18 @@
 
       const query = document.getElementById('expenseSearch').value.trim().toLowerCase();
       const catFilter = document.getElementById('categoryFilter').value;
+      const dateBounds = getExpenseDateBounds(
+        document.getElementById('expenseDateMode').value,
+        document.getElementById('expenseRecentDays').value,
+        document.getElementById('expenseDateFrom').value,
+        document.getElementById('expenseDateTo').value
+      );
+      document.getElementById('expenseDateFilterError').classList.toggle('hidden', dateBounds.valid);
       const expenses = [...(currentRoom.expenses || [])].reverse().filter(exp => {
+        if (!dateBounds.valid) return false;
+        const expenseDate = exp.date || '';
+        if (dateBounds.fromDate && (!expenseDate || expenseDate < dateBounds.fromDate)) return false;
+        if (dateBounds.toDate && (!expenseDate || expenseDate > dateBounds.toDate)) return false;
         if (catFilter !== 'all' && exp.category !== catFilter) return false;
         if (query && !exp.title.toLowerCase().includes(query) && !exp.paidBy.toLowerCase().includes(query)) return false;
         return true;
@@ -3906,9 +4031,9 @@
         const hasForeignCurrency = currentRoom.currencyMode !== 'separate'
           && exp.originalCurrency && exp.originalCurrency !== curr && exp.originalAmount;
         const foreignSubtitle = hasForeignCurrency
-          ? `<div class="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 mt-0.5">${formatMoney(exp.originalAmount, exp.originalCurrency)} @ ${exp.exchangeRate}</div>`
+          ? `<span class="block text-[11px] font-medium text-indigo-600 dark:text-indigo-400 mt-0.5">${formatMoney(exp.originalAmount, exp.originalCurrency)} @ ${exp.exchangeRate}</span>`
           : separateCurrency
-            ? `<div class="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 mt-0.5">${t('separateCurrencyLabel')}</div>`
+            ? `<span class="block text-[11px] font-medium text-indigo-600 dark:text-indigo-400 mt-0.5">${t('separateCurrencyLabel')}</span>`
             : '';
 
         const creatorName = exp.createdBy || exp.addedBy || '';
@@ -3930,58 +4055,56 @@
           }));
         }
         const auditHtml = auditParts.length
-          ? `<div class="text-[11px] text-slate-400 dark:text-slate-500 mt-1 flex flex-wrap gap-x-2.5 gap-y-0.5">${auditParts.map(p => `<span>${p}</span>`).join('')}</div>`
+          ? `<span class="text-[11px] text-slate-400 dark:text-slate-500 mt-1 flex flex-wrap gap-x-2.5 gap-y-0.5">${auditParts.map(p => `<span>${p}</span>`).join('')}</span>`
           : '';
 
         const historyOpen = expandedHistory.has(exp.id);
         const canModify = isSignedIn && canModifyExpense(exp);
         return `
           <div>
-          <div class="group flex items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50/80 hover:bg-slate-100/80 dark:bg-slate-800/40 dark:hover:bg-slate-800/80 border border-slate-200/70 dark:border-slate-800 transition">
-            <div class="flex items-center gap-3 min-w-0">
-              <div class="w-10 h-10 rounded-xl ${isSettle ? 'bg-emerald-100 dark:bg-emerald-950' : 'bg-white dark:bg-slate-800'} border border-slate-200/70 dark:border-slate-700 flex items-center justify-center text-lg shrink-0">
-                ${icon}
-              </div>
-              <div class="min-w-0">
-                <div class="font-bold text-sm text-slate-900 dark:text-white truncate">
-                  ${escapeHtml(exp.title || (isSettle ? t('settlementPaymentTitle') : ''))}
-                </div>
-                <div class="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                  ${isSettle
-                    ? `${t('paidToText', { from: `<strong>${escapeHtml(exp.paidBy)}</strong>`, to: `<strong>${escapeHtml(receiver)}</strong>` })} • ${formatDisplayDate(exp.date)}`
-                    : `${t('paidByText', { name: `<strong>${escapeHtml(exp.paidBy)}</strong>` })} • ${t('splitWaysText', { n: splitMembers.length })} • ${formatDisplayDate(exp.date)}`
-                  }
-                </div>
-                ${auditHtml}
-                <button type="button" onclick="toggleExpenseHistory(${jsArg(exp.id)})"
-                  class="mt-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
-                  🕘 ${historyOpen ? t('historyHide') : t('historyBtn')}
+          <div class="group flex items-center gap-2 sm:gap-3 p-2.5 sm:p-3.5 rounded-xl bg-slate-50/80 hover:bg-slate-100/80 dark:bg-slate-800/40 dark:hover:bg-slate-800/80 border border-slate-200/70 dark:border-slate-800 transition">
+            <button type="button" aria-label="${escapeHtml(exp.title || getCategoryLabel(exp.category))}" aria-expanded="${historyOpen}"
+              onclick="toggleExpenseHistory(${jsArg(exp.id)})"
+              class="flex flex-1 min-w-0 items-center justify-between gap-2 sm:gap-3 text-left rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
+              <span class="flex items-center gap-2 sm:gap-3 min-w-0">
+                <span class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl ${isSettle ? 'bg-emerald-100 dark:bg-emerald-950' : 'bg-white dark:bg-slate-800'} border border-slate-200/70 dark:border-slate-700 flex items-center justify-center text-base sm:text-lg shrink-0">
+                  ${icon}
+                </span>
+                <span class="min-w-0">
+                  <span class="block font-bold text-[13px] sm:text-sm text-slate-900 dark:text-white truncate">
+                    ${escapeHtml(exp.title || (isSettle ? t('settlementPaymentTitle') : ''))}
+                  </span>
+                  <span class="block text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                    ${isSettle
+                      ? `${t('paidToText', { from: `<strong>${escapeHtml(exp.paidBy)}</strong>`, to: `<strong>${escapeHtml(receiver)}</strong>` })} • ${formatDisplayDate(exp.date)}`
+                      : `${t('paidByText', { name: `<strong>${escapeHtml(exp.paidBy)}</strong>` })} • ${t('splitWaysText', { n: splitMembers.length })} • ${formatDisplayDate(exp.date)}`
+                    }
+                  </span>
+                  ${auditHtml}
+                </span>
+              </span>
+
+              <span class="text-right shrink-0">
+                <span class="block font-extrabold text-[13px] sm:text-sm ${isSettle ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-900 dark:text-white'}">
+                  ${formatMoney(displayValues.amount, displayValues.currency)}
+                </span>
+                ${foreignSubtitle}
+                <span class="block text-[10px] sm:text-[11px] text-slate-400">${escapeHtml(getCategoryLabel(exp.category))}</span>
+              </span>
+            </button>
+
+            ${canModify ? `
+              <div class="flex items-center gap-1 opacity-80 sm:opacity-0 group-hover:opacity-100 transition">
+                ${!isSettle ? `
+                  <button onclick="openExpenseModal(${jsArg(exp.id)})" title="${t('editTitle')}" class="p-1.5 rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-500 hover:text-indigo-600">
+                    ✏️
+                  </button>
+                ` : ''}
+                <button onclick="deleteExpense(${jsArg(exp.id)})" title="${t('deleteTitle')}" class="p-1.5 rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-500 hover:text-rose-600">
+                  🗑️
                 </button>
               </div>
-            </div>
-
-            <div class="flex items-center gap-3 shrink-0">
-              <div class="text-right">
-                <div class="font-extrabold text-sm ${isSettle ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-900 dark:text-white'}">
-                  ${formatMoney(displayValues.amount, displayValues.currency)}
-                </div>
-                ${foreignSubtitle}
-                <div class="text-[11px] text-slate-400">${escapeHtml(getCategoryLabel(exp.category))}</div>
-              </div>
-
-              ${canModify ? `
-                <div class="flex items-center gap-1 opacity-80 sm:opacity-0 group-hover:opacity-100 transition">
-                  ${!isSettle ? `
-                    <button onclick="openExpenseModal(${jsArg(exp.id)})" title="${t('editTitle')}" class="p-1.5 rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-500 hover:text-indigo-600">
-                      ✏️
-                    </button>
-                  ` : ''}
-                  <button onclick="deleteExpense(${jsArg(exp.id)})" title="${t('deleteTitle')}" class="p-1.5 rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-500 hover:text-rose-600">
-                    🗑️
-                  </button>
-                </div>
-              ` : ''}
-            </div>
+            ` : ''}
           </div>
           <div data-hist-id="${escapeHtml(exp.id)}" class="${historyOpen ? '' : 'hidden'} mt-1 ml-4 pl-3 border-l-2 border-slate-200 dark:border-slate-700 py-1">${historyOpen ? renderHistoryInner(exp.id) : ''}</div>
           </div>

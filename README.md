@@ -15,8 +15,10 @@ SplitMate je webová aplikace pro sdílení skupinových výdajů a jejich jedno
 - Statistiky skupiny: výdaje podle kategorie, částky zaplacené jednotlivými členy a aktuální bilance.
 - Historie akcí celé skupiny na samostatné stránce a osobní historie člena.
 - Statistiky člena: zaplacené částky, jeho podíly na výdajích, počet souvisejících výdajů, bilance a kategorie.
+- Filtrování seznamu výdajů podle posledních X dní nebo vlastního rozsahu od–do.
 - Export zálohy skupiny do JSON a export aktuálních výdajů do CSV.
 - Export CSV s navrženými platbami. Tento CSV soubor lze importovat jako novou skupinu; každá platba se založí jako výdaj s datem exportu.
+- Exporty se standardně ukládají pod názvem obsahujícím skupinu a čas; podržením levého Alt při exportu otevřete dialog pro výběr názvu a umístění.
 - Česká a anglická lokalizace a tmavý režim.
 
 ### Stručný návod
@@ -44,8 +46,10 @@ SplitMate is a web app for sharing group expenses and settling balances. Groups 
 - Group statistics for spending by category, amounts paid by each member, and current balances.
 - A dedicated group activity history page and a personal history for each member.
 - Member statistics for amounts paid, expense shares, related expense count, balance, and categories.
+- Filter the expense list by the last X days or a custom date range.
 - JSON group backups and CSV exports of current expenses.
 - A settlement CSV export that can be imported as a new group. Each suggested payment becomes an expense dated on the export date.
+- Exports use a group-and-timestamp filename by default; hold the left Alt key while exporting to open the Save As picker.
 - Czech and English localization and a dark theme.
 
 ### Quick start
