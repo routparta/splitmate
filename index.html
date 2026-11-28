@@ -1691,13 +1691,14 @@
 
     const profilePhotoCache = {};
 
-    function profileAvatarHtml(username, sizeClass = 'w-7 h-7') {
+    function profileAvatarHtml(username, sizeClass = 'w-7 h-7', tooltipName = true) {
       const name = String(username || '?');
       const photoUrl = profilePhotoCache[name.toLowerCase()];
+      const titleAttr = tooltipName ? ` title="${escapeHtml(name)}"` : '';
       if (photoUrl) {
-        return `<img src="${escapeHtml(photoUrl)}" alt="${escapeHtml(name)}" class="${sizeClass} rounded-full object-cover border border-slate-200 dark:border-slate-700" />`;
+        return `<img src="${escapeHtml(photoUrl)}" alt="${escapeHtml(name)}"${titleAttr} class="${sizeClass} rounded-full object-cover border border-slate-200 dark:border-slate-700" />`;
       }
-      return `<span class="${sizeClass} rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 flex items-center justify-center text-xs font-bold">${escapeHtml(name.charAt(0).toUpperCase())}</span>`;
+      return `<span${titleAttr} class="${sizeClass} rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 flex items-center justify-center text-xs font-bold">${escapeHtml(name.charAt(0).toUpperCase())}</span>`;
     }
 
     async function loadProfilePhoto(username) {
@@ -2367,6 +2368,18 @@
       const dateText = formatDisplayDate(dateStr);
       if (/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr))) return `${dateText} 00:00`;
       return dateText;
+    }
+
+    function expenseSplitTooltip(exp, displayValues, room) {
+      const splits = exp.originalSplits && Object.keys(exp.originalSplits).length
+        ? exp.originalSplits
+        : exp.splits || {};
+      const currency = exp.originalCurrency || displayValues.currency;
+      const entries = Object.entries(splits).filter(([, amount]) => Number(amount) !== 0);
+      if (!entries.length) return '';
+      return entries
+        .map(([member, amount]) => `${member}: ${formatMoney(Number(amount), currency)}`)
+        .join('\n');
     }
 
     function formatTimestamp(ts) {
@@ -4513,6 +4526,7 @@
 
         const historyOpen = expandedHistory.has(exp.id);
         const canModify = isSignedIn && canModifyExpense(exp);
+        const splitTooltip = expenseSplitTooltip(exp, displayValues);
         return `
           <div>
           <div class="group flex items-center gap-2 sm:gap-3 p-2.5 sm:p-3.5 rounded-xl bg-slate-50/80 hover:bg-slate-100/80 dark:bg-slate-800/40 dark:hover:bg-slate-800/80 border border-slate-200/70 dark:border-slate-800 transition">
@@ -4521,20 +4535,21 @@
               class="flex flex-1 min-w-0 items-center justify-between gap-2 sm:gap-3 text-left rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
               <span class="flex items-center gap-2 sm:gap-3 min-w-0">
                 ${profileAvatarHtml(exp.paidBy, 'w-8 h-8 sm:w-10 sm:h-10')}
-                <span class="min-w-0">
-                  <span class="block font-bold text-[13px] sm:text-sm text-slate-900 dark:text-white truncate">
+                <span class="min-w-0 leading-tight">
+                  <span class="block text-[10px] sm:text-[11px] text-slate-400">${escapeHtml(formatExpenseDate(exp.date))}</span>
+                  <span class="block font-bold text-[13px] sm:text-sm text-slate-900 dark:text-white truncate mt-0.5">
                     ${escapeHtml(exp.title || (isSettle ? t('settlementPaymentTitle') : ''))}
                   </span>
                   <span class="block text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
                     ${isSettle
-                      ? `<strong>${escapeHtml(exp.paidBy)}</strong> → <strong>${escapeHtml(receiver)}</strong> • ${formatExpenseDate(exp.date)}`
-                      : `<strong>${escapeHtml(exp.paidBy)}</strong> • ${t('splitForText', { names: escapeHtml(splitMembers.join(', ')) })} • ${formatExpenseDate(exp.date)}`
+                      ? `${escapeHtml(exp.paidBy)} → ${escapeHtml(receiver)}`
+                      : `${t('splitForText', { names: escapeHtml(splitMembers.join(', ')) })}`
                     }
                   </span>
                 </span>
               </span>
 
-              <span class="text-right shrink-0">
+              <span class="text-right shrink-0" ${splitTooltip ? `title="${escapeHtml(splitTooltip)}"` : ''}>
                 <span class="block font-extrabold text-[13px] sm:text-sm ${isSettle ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-900 dark:text-white'}">
                   ${formatMoney(displayValues.amount, displayValues.currency)}
                 </span>
