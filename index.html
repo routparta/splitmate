@@ -2863,10 +2863,6 @@
             exp.id === change.expense.id && exp.settlementStatus === 'pending'
           );
           if (paymentStatus === 'pending') {
-            const pendingKey = monthKeyFromDate(change.expense.date);
-            const pendingMap = freshMonthMap[pendingKey] ? [...freshMonthMap[pendingKey]] : [];
-            pendingMap.push(change.expense);
-            freshMonthMap[pendingKey] = pendingMap;
             freshRoom.expenses = assembleExpenses(freshMonthMap);
           } else {
             freshMonthMap[monthKeyFromDate(change.expense.date)] =
@@ -5297,15 +5293,6 @@
         return;
       }
 
-      const currentTransfer = computeBalancesAndDebts(currentRoom).settlements.find(settlement =>
-        settlement.from === from && settlement.to === to
-        && (currentRoom.currencyMode !== 'separate' || settlement.currency === currency)
-      );
-      const accountedAmount = currentRoom.currencyMode === 'separate' ? amount : baseAmount;
-      if (!currentTransfer || accountedAmount > currentTransfer.amount + 0.001) {
-        showToast(t('settlementAmountLimitError'), "⚠️");
-        return;
-      }
 
       const nowMs = Date.now();
       const actor = currentUser ? currentUser.username : '';
