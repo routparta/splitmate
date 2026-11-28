@@ -32,6 +32,14 @@ SplitMate je webová aplikace pro sdílení skupinových výdajů a jejich jedno
 6. V přehledu **Kdo komu dluží** najdete navržené platby. Tlačítkem **Vyrovnat** otevřete formulář, kde zvolíte popis, částku a měnu platby; lze zaznamenat i částečné vyrovnání.
 7. V horní části skupiny otevřete **Statistiky**, **Historii** nebo vyberte export. Kliknutím na jméno člena v záhlaví zobrazíte nabídku jeho statistik a osobní historie. **ZIP zálohu** lze importovat jako novou skupinu s vlastním názvem; **Vyrovnání CSV** vytvoří skupinu s navrženými platbami.
 
+### Nasazení pravidel Firebase
+
+Pravidla Firestore jsou v souboru `firebase.rules` a Firebase CLI je nasadí z kořenové složky projektu:
+
+```sh
+firebase deploy --only firestore:rules --project splitmate-friends
+```
+
 ## English
 
 SplitMate is a web app for sharing group expenses and settling balances. Groups and expenses are stored in Firebase. Anyone with a group link can view it; a signed-in account is required to create groups or add and edit expenses. Sign in with a username and password; the app appends `@splitmate.com` to a username.
@@ -63,3 +71,11 @@ SplitMate is a web app for sharing group expenses and settling balances. Groups 
 5. Select **Add Expense** to enter a description, amount, payer, and split.
 6. Check **Who Owes Whom** for suggested transfers. **Settle Up** opens a form to choose a description, amount, and currency; partial payments are supported.
 7. Open **Statistics**, **History**, or choose an export from the group header. Click a member's name in the group header to view their statistics or personal history. Import a **ZIP backup** as a new group with a name of your choice, or use a **Settlement CSV** to create a group containing the suggested payments.
+
+### Deploying Firebase rules
+
+Firestore security rules are stored in `firebase.rules`. From the project root, deploy them with:
+
+```sh
+firebase deploy --only firestore:rules --project splitmate-friends
+```

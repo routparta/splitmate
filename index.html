@@ -3846,62 +3846,68 @@
     }
 
     function computeBalancesAndDebts(room) {
-      const balancesByCurrency = {};
-      const totalSpendByCurrency = {};
+      const balanceCentsByCurrency = {};
+      const totalSpendCentsByCurrency = {};
       let regularExpenseCount = 0;
 
       (room.expenses || []).forEach(exp => {
         const values = expenseValuesForBalance(exp, room);
         const currency = values.currency || room.currency;
-        const amt = Number(values.amount || 0);
-        const balances = balancesByCurrency[currency] || (balancesByCurrency[currency] = {});
+        const amountCents = Math.round(Number(values.amount || 0) * 100);
+        const splits = Object.entries(values.splits)
+          .map(([member, amount]) => [member, Math.round(Number(amount || 0) * 100)]);
+
+        const balances = balanceCentsByCurrency[currency] || (balanceCentsByCurrency[currency] = {});
         room.members.forEach(member => {
           if (balances[member] === undefined) balances[member] = 0;
         });
         if (exp.isSettlement) {
-          if (balances[exp.paidBy] !== undefined) balances[exp.paidBy] += amt;
-          const receiver = Object.keys(values.splits)[0];
-          if (receiver && balances[receiver] !== undefined) balances[receiver] -= amt;
+          if (balances[exp.paidBy] !== undefined) balances[exp.paidBy] += amountCents;
+          const receiver = splits[0]?.[0];
+          if (receiver && balances[receiver] !== undefined) balances[receiver] -= amountCents;
         } else {
-          totalSpendByCurrency[currency] = (totalSpendByCurrency[currency] || 0) + amt;
+          totalSpendCentsByCurrency[currency] = (totalSpendCentsByCurrency[currency] || 0) + amountCents;
           regularExpenseCount += 1;
-          if (balances[exp.paidBy] !== undefined) balances[exp.paidBy] += amt;
-          Object.entries(values.splits).forEach(([member, share]) => {
+          if (balances[exp.paidBy] !== undefined) balances[exp.paidBy] += amountCents;
+          splits.forEach(([member, shareCents]) => {
             if (balances[member] !== undefined) {
-              balances[member] -= Number(share || 0);
+              balances[member] -= shareCents;
             }
           });
         }
       });
 
+      const balancesByCurrency = Object.fromEntries(Object.entries(balanceCentsByCurrency).map(([currency, balances]) => [
+        currency,
+        Object.fromEntries(Object.entries(balances).map(([member, cents]) => [member, cents / 100]))
+      ]));
+      const totalSpendByCurrency = Object.fromEntries(Object.entries(totalSpendCentsByCurrency)
+        .map(([currency, cents]) => [currency, cents / 100]));
       const settlements = [];
-      Object.entries(balancesByCurrency).forEach(([currency, balances]) => {
+      Object.entries(balanceCentsByCurrency).forEach(([currency, balances]) => {
         const debtors = [];
         const creditors = [];
-        Object.entries(balances).forEach(([member, bal]) => {
-          const rounded = Math.round(bal * 100) / 100;
-          if (rounded < -0.009) debtors.push({ member, amount: -rounded });
-          else if (rounded > 0.009) creditors.push({ member, amount: rounded });
+        Object.entries(balances).forEach(([member, cents]) => {
+          if (cents < 0) debtors.push({ member, cents: -cents });
+          else if (cents > 0) creditors.push({ member, cents });
         });
 
-        debtors.sort((a, b) => b.amount - a.amount);
-        creditors.sort((a, b) => b.amount - a.amount);
+        debtors.sort((a, b) => b.cents - a.cents);
+        creditors.sort((a, b) => b.cents - a.cents);
 
         let i = 0, j = 0;
         while (i < debtors.length && j < creditors.length) {
-          const transfer = Math.min(debtors[i].amount, creditors[j].amount);
-          if (transfer > 0.009) {
-            settlements.push({
-              from: debtors[i].member,
-              to: creditors[j].member,
-              amount: Math.round(transfer * 100) / 100,
-              currency
-            });
-          }
-          debtors[i].amount -= transfer;
-          creditors[j].amount -= transfer;
-          if (debtors[i].amount < 0.01) i++;
-          if (creditors[j].amount < 0.01) j++;
+          const transferCents = Math.min(debtors[i].cents, creditors[j].cents);
+          settlements.push({
+            from: debtors[i].member,
+            to: creditors[j].member,
+            amount: transferCents / 100,
+            currency
+          });
+          debtors[i].cents -= transferCents;
+          creditors[j].cents -= transferCents;
+          if (debtors[i].cents === 0) i++;
+          if (creditors[j].cents === 0) j++;
         }
       });
 
