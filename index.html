@@ -423,7 +423,7 @@
 
   <!-- MODAL: GROUP STATISTICS -->
   <div id="groupStatsModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-200 dark:border-slate-800 my-8">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 max-h-[calc(100vh-2rem)] overflow-y-auto shadow-xl border border-slate-200 dark:border-slate-800">
       <div class="flex items-center justify-between mb-5">
         <h3 id="groupStatsTitle" data-i18n="groupStatsTitle" class="text-lg font-bold">Group Statistics</h3>
         <button onclick="closeGroupStats()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white">✕</button>
@@ -438,7 +438,7 @@
 
   <!-- MODAL: RECORD PARTIAL SETTLEMENT -->
   <div id="settlementModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 dark:border-slate-800 my-8">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 max-h-[calc(100vh-2rem)] overflow-y-auto shadow-xl border border-slate-200 dark:border-slate-800">
       <div class="flex items-center justify-between mb-5">
         <h3 data-i18n="recordSettlementTitle" class="text-lg font-bold">Record a payment</h3>
         <button type="button" onclick="closeSettlementModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white">✕</button>
@@ -495,7 +495,7 @@
 
   <!-- MODAL: MEMBER ACTIONS -->
   <div id="memberActionsModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-200 dark:border-slate-800">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-6 max-h-[calc(100vh-2rem)] overflow-y-auto shadow-xl border border-slate-200 dark:border-slate-800">
       <div class="flex items-center justify-between mb-4">
         <h3 id="memberActionsTitle" class="text-lg font-bold"></h3>
         <button onclick="closeMemberActions()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white">✕</button>
@@ -515,7 +515,7 @@
 
   <!-- MODAL: GROUP MANAGEMENT (MANAGERS / ADMINS) -->
   <div id="groupManageModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-200 dark:border-slate-800 my-8">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 max-h-[calc(100vh-2rem)] overflow-y-auto shadow-xl border border-slate-200 dark:border-slate-800">
       <div class="flex items-center justify-between mb-3">
         <div>
           <h3 data-i18n="groupManageModalTitle" class="text-lg font-bold">Group Administration</h3>
@@ -572,7 +572,7 @@
 
   <!-- MODAL: SIGN IN -->
   <div id="signInModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-200 dark:border-slate-800">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-6 max-h-[calc(100vh-2rem)] overflow-y-auto shadow-xl border border-slate-200 dark:border-slate-800">
       <div class="flex items-center justify-between mb-4">
         <h3 data-i18n="signInModalTitle" class="text-lg font-bold">Sign In to SplitMate</h3>
         <button onclick="closeSignInModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white">✕</button>
@@ -608,7 +608,7 @@
 
   <!-- MODAL: CHANGE OWN PASSWORD -->
   <div id="changePasswordModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-200 dark:border-slate-800">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-6 max-h-[calc(100vh-2rem)] overflow-y-auto shadow-xl border border-slate-200 dark:border-slate-800">
       <div class="flex items-center justify-between mb-4">
         <h3 data-i18n="changePwdModalTitle" class="text-lg font-bold">Change Your Password</h3>
         <button onclick="closeChangePasswordModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white">✕</button>
@@ -642,7 +642,7 @@
 
   <!-- MODAL: ADMIN USER MANAGEMENT -->
   <div id="adminModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-200 dark:border-slate-800 my-8">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 max-h-[calc(100vh-2rem)] overflow-y-auto shadow-xl border border-slate-200 dark:border-slate-800">
       <div class="flex items-center justify-between mb-4">
         <div>
           <h3 data-i18n="adminPanelTitle" class="text-lg font-bold">Friend Account Management</h3>
@@ -694,7 +694,7 @@
 
   <!-- MODAL: ADD / EDIT EXPENSE -->
   <div id="expenseModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-200 dark:border-slate-800 my-8">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 max-h-[calc(100vh-2rem)] overflow-y-auto shadow-xl border border-slate-200 dark:border-slate-800">
       <div class="flex items-center justify-between mb-5">
         <h3 id="expenseModalTitle" data-i18n="addExpenseModalTitle" class="text-lg font-bold">Add an Expense</h3>
         <button onclick="closeExpenseModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white">✕</button>
@@ -819,9 +819,10 @@
 
   <!-- MODAL: ADD FRIEND TO EXISTING GROUP -->
   <div id="addMemberModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-200 dark:border-slate-800">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-6 max-h-[calc(100vh-2rem)] overflow-y-auto shadow-xl border border-slate-200 dark:border-slate-800">
       <h3 data-i18n="addFriendModalTitle" class="text-lg font-bold mb-1">Add Friend to Group</h3>
-      <p data-i18n="addFriendModalDesc" class="text-xs text-slate-500 dark:text-slate-400 mb-4">New members can be included in future expenses immediately.</p>
+      <p data-i18n="addFriendModalDesc" class="text-xs text-slate-500 dark:text-slate-400">New members can be included in future expenses immediately.</p>
+      <p data-i18n="addFriendAccountNote" class="text-xs text-slate-500 dark:text-slate-400 mt-2 mb-4">An administrator must create an account before a member can sign in.</p>
       <form onsubmit="handleAddMemberToGroup(event)" class="space-y-4">
         <input type="text" id="newGroupMemberName" required data-i18n-placeholder="friendNamePlaceholder" placeholder="Friend's name"
           class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
@@ -1072,6 +1073,7 @@
         updateExpenseBtn: "Update Expense",
         addFriendModalTitle: "Add Friend to Group",
         addFriendModalDesc: "New members can be included in future expenses immediately.",
+        addFriendAccountNote: "An administrator must create an account before a member can sign in.",
         addFriendSubmitBtn: "Add Friend",
         splitEquallyAmongAll: "Split equally among all {n} members:",
         perPersonLabel: "per person",
@@ -1355,6 +1357,7 @@
         updateExpenseBtn: "Aktualizovat výdaj",
         addFriendModalTitle: "Přidat člena do skupiny",
         addFriendModalDesc: "Nové členy lze okamžitě zahrnout do budoucích výdajů.",
+        addFriendAccountNote: "Aby se člen mohl přihlásit, musí mu administrátor nejprve vytvořit účet.",
         addFriendSubmitBtn: "Přidat člena",
         splitEquallyAmongAll: "Rozdělit rovným dílem mezi všech {n} členů:",
         perPersonLabel: "na osobu",
@@ -3047,6 +3050,36 @@
       if (event.code === 'AltLeft') leftAltPressed = false;
     });
     window.addEventListener('blur', () => { leftAltPressed = false; });
+
+    const modalDismissActions = {
+      groupStatsModal: () => window.closeGroupStats(),
+      settlementModal: () => window.closeSettlementModal(),
+      memberActionsModal: () => window.closeMemberActions(),
+      groupManageModal: () => window.closeGroupManageModal(),
+      signInModal: () => window.closeSignInModal(),
+      changePasswordModal: () => window.closeChangePasswordModal(),
+      adminModal: () => window.closeAdminModal(),
+      expenseModal: () => window.closeExpenseModal(),
+      addMemberModal: () => window.closeAddMemberModal()
+    };
+
+    window.addEventListener('keydown', event => {
+      if (event.key !== 'Escape') return;
+      const modalId = Object.keys(modalDismissActions).reverse().find(id => {
+        const modal = document.getElementById(id);
+        return modal && !modal.classList.contains('hidden');
+      });
+      if (!modalId) return;
+      event.preventDefault();
+      modalDismissActions[modalId]();
+    });
+
+    window.addEventListener('click', event => {
+      const modalId = Object.keys(modalDismissActions).find(id =>
+        event.target === document.getElementById(id)
+      );
+      if (modalId) modalDismissActions[modalId]();
+    });
 
     function exportTimestamp() {
       return new Date().toISOString().replace(/[:.]/g, '-');
