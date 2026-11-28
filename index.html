@@ -479,6 +479,7 @@
           <button type="button" onclick="closeSettlementModal()" data-i18n="cancelBtn"
             class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancel</button>
           <button type="button" id="settlementRequestBtn" onclick="saveSettlementPayment(event, 'pending')"
+            data-i18n="settlementRequestBtn"
             class="hidden px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold transition">Request confirmation</button>
           <button type="submit" id="settlementSaveBtn" data-i18n="saveSettlementBtn"
             class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition">Record payment</button>
@@ -2853,9 +2854,7 @@
           };
           const payment = expenseValuesForBalance(change.expense, freshRoom);
           const paymentStatus = change.expense.settlementStatus === 'pending' ? 'pending' : 'confirmed';
-          if (paymentStatus === 'pending') {
-            freshRoom.expenses = [...freshRoom.expenses, change.expense];
-          } else if (change.expense.isSettlement) {
+          if (paymentStatus === 'confirmed' && change.expense.isSettlement) {
             freshRoom.expenses = freshRoom.expenses.map(exp =>
               exp.id === change.expense.id ? change.expense : exp
             );
