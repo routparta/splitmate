@@ -236,13 +236,21 @@
       <div>
         <div class="flex items-center gap-2.5 flex-wrap">
           <h1 id="groupTitle" class="text-2xl font-extrabold tracking-tight">Group Name</h1>
-          <span id="groupCurrencyBadge" class="px-2.5 py-0.5 rounded-lg text-xs font-bold bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800">Kč</span>
+          <button id="groupSpendButton" type="button" onclick="toggleGroupSpendBreakdown()" aria-expanded="false" aria-controls="groupSpendBreakdown"
+            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950 dark:hover:bg-indigo-900 text-xs font-bold text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
+            <span id="groupCurrencyBadge">Kč</span>
+            <span aria-hidden="true" class="opacity-60">·</span>
+            <span id="groupTotalSpend" class="text-slate-900 dark:text-white">0.00 Kč</span>
+            <span id="groupSpendBreakdownChevron" aria-hidden="true" class="text-slate-400 transition-transform">⌄</span>
+          </button>
           <span id="groupCurrencyModeBadge" class="px-2.5 py-0.5 rounded-lg text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"></span>
           <span id="groupRoleBadge" class="hidden px-2.5 py-0.5 rounded-lg text-xs font-bold bg-violet-50 dark:bg-violet-950/80 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800"></span>
         </div>
         <div class="flex items-center gap-2 mt-2 flex-wrap" id="groupMembersBar">
           <!-- Member chips rendered here -->
         </div>
+        <div id="groupSpendBreakdown" role="region" aria-label="Spending by currency"
+          class="hidden mt-3 pt-3 border-t border-slate-200 dark:border-slate-700 space-y-2"></div>
       </div>
 
       <div class="flex items-center gap-2 flex-wrap">
@@ -304,24 +312,6 @@
           class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm shadow-indigo-500/20 flex items-center gap-1.5 transition">
           <span class="text-base leading-none">+</span> <span data-i18n="addExpenseBtn">Add Expense</span>
         </button>
-      </div>
-    </div>
-
-    <!-- Summary Metrics Row -->
-    <div class="grid grid-cols-1 gap-4">
-      <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
-        <button id="metricTotalSpendButton" type="button" onclick="toggleMetricSpendBreakdown()" aria-expanded="false" aria-controls="metricSpendBreakdown"
-          class="w-full text-left rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
-          <span class="flex items-center justify-between gap-2">
-            <span data-i18n="totalGroupSpendLabel" class="text-xs font-semibold uppercase tracking-wider text-slate-400">Total Group Spend</span>
-            <span id="metricSpendBreakdownChevron" aria-hidden="true" class="text-slate-400 transition-transform">⌄</span>
-          </span>
-          <span id="metricTotalSpend" class="block text-2xl font-extrabold mt-1 text-slate-900 dark:text-white">0.00 Kč</span>
-          <span id="metricExpenseCount" class="text-xs text-slate-500 mt-1 block">0 expenses logged</span>
-          <span data-i18n="spendCurrencyDetailsHint" class="text-[11px] text-indigo-600 dark:text-indigo-400 mt-2 block">Click to see totals by currency</span>
-        </button>
-        <div id="metricSpendBreakdown" role="region" aria-label="Spending by currency"
-          class="hidden mt-3 pt-3 border-t border-slate-200 dark:border-slate-700 space-y-2"></div>
       </div>
     </div>
 
@@ -1012,8 +1002,6 @@
         shareLinkBtn: "Share Link",
         addExpenseBtn: "Add Expense",
         totalGroupSpendLabel: "Total Group Spend",
-        expensesLoggedCount: "{n} expenses logged",
-        spendCurrencyDetailsHint: "Click to see totals by currency",
         whoOwesWhomTitle: "Who Owes Whom",
         simplifiedBadge: "Simplified",
         noDebtsMessage: "Everyone is square! No debts to settle.",
@@ -1296,8 +1284,6 @@
         shareLinkBtn: "Sdílet odkaz",
         addExpenseBtn: "Přidat výdaj",
         totalGroupSpendLabel: "Celkové výdaje skupiny",
-        expensesLoggedCount: "Zapsáno výdajů: {n}",
-        spendCurrencyDetailsHint: "Kliknutím zobrazíte částky podle měny",
         whoOwesWhomTitle: "Kdo komu dluží",
         simplifiedBadge: "Zjednodušeno",
         noDebtsMessage: "Všichni jsou vyrovnaní! Žádné dluhy k úhradě.",
@@ -2813,13 +2799,13 @@
       renderDashboard();
     };
 
-    window.toggleMetricSpendBreakdown = function() {
-      const button = document.getElementById('metricTotalSpendButton');
-      const breakdown = document.getElementById('metricSpendBreakdown');
+    window.toggleGroupSpendBreakdown = function() {
+      const button = document.getElementById('groupSpendButton');
+      const breakdown = document.getElementById('groupSpendBreakdown');
       const isOpen = button.getAttribute('aria-expanded') === 'true';
       button.setAttribute('aria-expanded', String(!isOpen));
       breakdown.classList.toggle('hidden', isOpen);
-      document.getElementById('metricSpendBreakdownChevron').classList.toggle('rotate-180', !isOpen);
+      document.getElementById('groupSpendBreakdownChevron').classList.toggle('rotate-180', !isOpen);
     };
 
     function getExpenseDateBounds(mode, daysValue, fromValue, toValue) {
@@ -3952,9 +3938,13 @@
         const amount = Number(exp.originalAmount ?? exp.amount ?? 0);
         spendByCurrency[currency] = (spendByCurrency[currency] || 0) + amount;
       });
-      document.getElementById('metricTotalSpend').textContent = formatMoney(totalSpendMainCurrency, curr);
-      document.getElementById('metricExpenseCount').textContent = t('expensesLoggedCount', { n: regularExpenses.length });
-      const spendBreakdown = document.getElementById('metricSpendBreakdown');
+      const formattedMainTotal = formatMoney(totalSpendMainCurrency, curr);
+      document.getElementById('groupTotalSpend').textContent = formattedMainTotal;
+      document.getElementById('groupSpendButton').setAttribute(
+        'aria-label',
+        `${t('totalGroupSpendLabel')}: ${formattedMainTotal}`
+      );
+      const spendBreakdown = document.getElementById('groupSpendBreakdown');
       spendBreakdown.setAttribute('aria-label', t('totalSpendByCurrencyLabel'));
       const currencyTotals = Object.entries(spendByCurrency).sort(([a], [b]) => a.localeCompare(b));
       spendBreakdown.innerHTML = currencyTotals.length
