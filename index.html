@@ -790,6 +790,9 @@
               Exact Amounts
             </button>
           </div>
+          <button type="button" id="repeatSelectedSplitBtn" onclick="applyPreviousSplitSelection()"
+            class="hidden mt-2 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-indigo-600 dark:text-indigo-300 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/70 transition"
+            data-i18n="repeatPreviousSplitBtn">Repeat previous selection</button>
         </div>
 
         <!-- Dynamic Split Details Area -->
@@ -1062,6 +1065,7 @@
         splitEqualTab: "Equally (All)",
         splitSelectedTab: "Select Friends",
         splitExactTab: "Exact Amounts",
+        repeatPreviousSplitBtn: "Repeat previous selection",
         cancelBtn: "Cancel",
         saveExpenseBtn: "Save Expense",
         updateExpenseBtn: "Update Expense",
@@ -1344,6 +1348,7 @@
         splitEqualTab: "Rovným dílem (všichni)",
         splitSelectedTab: "Vybraní členové",
         splitExactTab: "Přesné částky",
+        repeatPreviousSplitBtn: "Zopakovat předchozí výběr",
         cancelBtn: "Zrušit",
         saveExpenseBtn: "Uložit výdaj",
         updateExpenseBtn: "Aktualizovat výdaj",
@@ -1619,6 +1624,22 @@
         set.add(room.createdBy.trim().toLowerCase());
       }
       return Array.from(set);
+    }
+
+    function membersByManagerAndName(room) {
+      const managers = new Set(normalizeManagers(room));
+      return [...(room.members || [])].sort((a, b) => {
+        const aIsManager = managers.has(a.trim().toLowerCase());
+        const bIsManager = managers.has(b.trim().toLowerCase());
+        if (aIsManager !== bIsManager) return aIsManager ? -1 : 1;
+        return a.localeCompare(b, currentLang, { sensitivity: 'base' });
+      });
+    }
+
+    function membersAlphabetically(room) {
+      return [...(room.members || [])].sort((a, b) =>
+        a.localeCompare(b, currentLang, { sensitivity: 'base' })
+      );
     }
 
     function isSiteAdmin(user = currentUser) {
@@ -3724,9 +3745,8 @@
         ? `${formatDisplayDate(dates[0])} – ${formatDisplayDate(dates[dates.length - 1])}`
         : t('statsNoDateRange');
       const categories = Object.entries(categoryTotals).sort(([categoryA], [categoryB]) => categoryA.localeCompare(categoryB));
-      const payments = currentRoom.members
-        .map(member => [member, memberPayments[member] || {}])
-        .sort(([memberA], [memberB]) => memberA.localeCompare(memberB));
+      const payments = membersAlphabetically(currentRoom)
+        .map(member => [member, memberPayments[member] || {}]);
 
       document.getElementById('groupStatsContent').innerHTML = `
         <div class="grid grid-cols-2 gap-3">
@@ -3765,7 +3785,7 @@
         </div>
         <div>
           <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">${t('balancesByCurrencyLabel')}</div>
-          <div class="space-y-2">${currentRoom.members.map(member => {
+          <div class="space-y-2">${membersAlphabetically(currentRoom).map(member => {
             const memberBalances = Object.entries(balancesByCurrency).flatMap(([currency, balances]) => {
               const balance = Math.round((balances[member] || 0) * 100) / 100;
               if (Math.abs(balance) <= 0.009) return [];
@@ -3916,7 +3936,9 @@
         ? t('currencyModeSeparateBadge')
         : t('currencyModeBaseBadge', { currency: getCurrencyCode(curr) });
 
-      document.getElementById('groupMembersBar').innerHTML = currentRoom.members.map(m => {
+      const orderedMembers = membersByManagerAndName(currentRoom);
+      const alphabetizedMembers = membersAlphabetically(currentRoom);
+      document.getElementById('groupMembersBar').innerHTML = orderedMembers.map(m => {
         const isMgrMember = managers.includes(m.trim().toLowerCase());
         return `
           <button type="button" onclick="openMemberActions(${jsArg(m)})" title="${t('memberActionsTitle', { member: escapeHtml(m) })}"
@@ -3984,7 +4006,7 @@
       }
 
       const balancesEl = document.getElementById('memberBalancesList');
-      balancesEl.innerHTML = currentRoom.members.map(m => {
+      balancesEl.innerHTML = alphabetizedMembers.map(m => {
         const memberBalances = Object.entries(balancesByCurrency).flatMap(([currency, currencyBalances]) => {
           const balance = Math.round((currencyBalances[m] || 0) * 100) / 100;
           if (Math.abs(balance) <= 0.009) return [];
@@ -4200,7 +4222,7 @@
       document.getElementById('splitValidationMsg').classList.add('hidden');
 
       const paidBySelect = document.getElementById('expPaidBy');
-      paidBySelect.innerHTML = currentRoom.members.map(m =>
+      paidBySelect.innerHTML = membersAlphabetically(currentRoom).map(m =>
         `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`
       ).join('');
 
@@ -4265,12 +4287,51 @@
           btn.className = "py-1.5 px-2 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 transition";
         }
       });
+      const repeatButton = document.getElementById('repeatSelectedSplitBtn');
+      repeatButton.classList.toggle('hidden', mode !== 'selected' || getPreviousSplitSelection().length === 0);
       renderSplitDetails(existingSplits);
+    };
+
+    function previousSplitSelectionStorageKey() {
+      if (!currentRoom || !currentUser || !currentUser.username) return null;
+      return `splitmate_last_selected_split_${currentRoom.code}_${currentUser.username.toLowerCase()}`;
+    }
+
+    function getPreviousSplitSelection() {
+      const key = previousSplitSelectionStorageKey();
+      if (!key) return [];
+      try {
+        const saved = JSON.parse(localStorage.getItem(key) || '[]');
+        return Array.isArray(saved)
+          ? saved.filter(member => typeof member === 'string' && currentRoom.members.includes(member))
+          : [];
+      } catch (error) {
+        console.warn("Could not read previous expense split selection:", error);
+        return [];
+      }
+    }
+
+    function savePreviousSplitSelection(members) {
+      const key = previousSplitSelectionStorageKey();
+      if (!key) return;
+      try {
+        localStorage.setItem(key, JSON.stringify(members));
+      } catch (error) {
+        console.warn("Could not save previous expense split selection:", error);
+      }
+    }
+
+    window.applyPreviousSplitSelection = function() {
+      const selection = new Set(getPreviousSplitSelection());
+      document.querySelectorAll('.split-member-checkbox').forEach(checkbox => {
+        checkbox.checked = selection.has(checkbox.value);
+      });
+      updateSplitPreview();
     };
 
     function renderSplitDetails(existingSplits = null) {
       const container = document.getElementById('splitDetailsContainer');
-      const members = currentRoom.members;
+      const members = membersAlphabetically(currentRoom);
       const expCurr = getExpenseCurrency();
       const total = parseFloat(document.getElementById('expAmount').value) || 0;
 
@@ -4286,7 +4347,7 @@
           `).join('')}
         `;
       } else if (currentSplitMode === 'selected') {
-        const preselected = existingSplits ? Object.keys(existingSplits) : members;
+        const preselected = existingSplits ? Object.keys(existingSplits) : [];
         container.innerHTML = members.map(m => {
           const checked = preselected.includes(m) ? 'checked' : '';
           return `
@@ -4382,6 +4443,7 @@
       }
 
       const originalSplits = {};
+      let selectedSplitMembers = [];
       if (currentSplitMode === 'equal') {
         const n = currentRoom.members.length;
         const base = Math.floor((originalAmount / n) * 100) / 100;
@@ -4391,17 +4453,17 @@
           if (remainder > 0) remainder--;
         });
       } else if (currentSplitMode === 'selected') {
-        const selected = Array.from(document.querySelectorAll('.split-member-checkbox'))
+        selectedSplitMembers = Array.from(document.querySelectorAll('.split-member-checkbox'))
           .filter(cb => cb.checked)
           .map(cb => cb.value);
-        if (selected.length === 0) {
+        if (selectedSplitMembers.length === 0) {
           showToast(t('toastSelectOneFriend'), "⚠️");
           return;
         }
-        const n = selected.length;
+        const n = selectedSplitMembers.length;
         const base = Math.floor((originalAmount / n) * 100) / 100;
         let remainder = Math.round((originalAmount - base * n) * 100);
-        selected.forEach(m => {
+        selectedSplitMembers.forEach(m => {
           originalSplits[m] = Math.round((base + (remainder > 0 ? 0.01 : 0)) * 100) / 100;
           if (remainder > 0) remainder--;
         });
@@ -4502,6 +4564,7 @@
         if (submitBtn) submitBtn.disabled = false;
       }
       if (!saved) return;
+      if (currentSplitMode === 'selected') savePreviousSplitSelection(selectedSplitMembers);
       showToast(editId ? t('toastExpenseUpdated') : t('toastExpenseAdded'));
       closeExpenseModal();
       renderDashboard();
