@@ -249,6 +249,9 @@
         <div class="flex items-center gap-2 mt-2 flex-wrap" id="groupMembersBar">
           <!-- Member chips rendered here -->
         </div>
+        <div id="quickSplitBar" class="hidden flex items-center gap-2 mt-2 flex-wrap">
+          <!-- Members pinned for the next expense split -->
+        </div>
         <div id="groupSpendBreakdown" role="region" aria-label="Spending by currency"
           class="hidden mt-3 pt-3 border-t border-slate-200 dark:border-slate-700 space-y-2"></div>
       </div>
@@ -1075,6 +1078,7 @@
         splitSelectedTab: "Select Friends",
         splitExactTab: "Exact Amounts",
         repeatPreviousSplitBtn: "Repeat previous selection",
+        quickSplitLabel: "Split",
         cancelBtn: "Cancel",
         saveExpenseBtn: "Save Expense",
         updateExpenseBtn: "Update Expense",
@@ -1368,6 +1372,7 @@
         splitSelectedTab: "Vybraní členové",
         splitExactTab: "Přesné částky",
         repeatPreviousSplitBtn: "Zopakovat předchozí výběr",
+        quickSplitLabel: "Rozdělit",
         cancelBtn: "Zrušit",
         saveExpenseBtn: "Uložit výdaj",
         updateExpenseBtn: "Aktualizovat výdaj",
@@ -4180,6 +4185,42 @@
     };
 
     let selectedMember = null;
+    function quickSplitStorageKey() {
+      return currentRoom ? `splitmate_quick_split_${currentRoom.code}` : null;
+    }
+
+    function getQuickSplitMembers() {
+      const key = quickSplitStorageKey();
+      if (!key) return [];
+      try {
+        const saved = JSON.parse(localStorage.getItem(key) || '[]');
+        return Array.isArray(saved)
+          ? saved.filter(member => typeof member === 'string' && (currentRoom.members || []).includes(member))
+          : [];
+      } catch (error) {
+        console.warn("Could not read quick split members:", error);
+        return [];
+      }
+    }
+
+    function saveQuickSplitMembers(members) {
+      const key = quickSplitStorageKey();
+      if (!key) return;
+      try {
+        localStorage.setItem(key, JSON.stringify(members));
+      } catch (error) {
+        console.warn("Could not save quick split members:", error);
+      }
+    }
+
+    window.toggleQuickSplitMember = function(member) {
+      if (!currentRoom || !(currentRoom.members || []).includes(member)) return;
+      const selected = new Set(getQuickSplitMembers());
+      if (selected.has(member)) selected.delete(member);
+      else selected.add(member);
+      saveQuickSplitMembers(Array.from(selected));
+      renderDashboard();
+    };
 
     window.openMemberActions = function(member) {
       if (!currentRoom || !currentRoom.members.includes(member)) return;
@@ -4311,17 +4352,45 @@
 
       const orderedMembers = membersByManagerAndName(currentRoom);
       const alphabetizedMembers = membersAlphabetically(currentRoom);
+      const quickSplitMembers = getQuickSplitMembers();
       document.getElementById('groupMembersBar').innerHTML = orderedMembers.map(m => {
         const isMgrMember = managers.includes(m.trim().toLowerCase());
+        const pinned = quickSplitMembers.includes(m);
         return `
-          <button type="button" onclick="openMemberActions(${jsArg(m)})" title="${t('memberActionsTitle', { member: escapeHtml(m) })}"
-            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-100 dark:bg-slate-800 dark:hover:bg-indigo-950 text-xs font-medium text-slate-700 dark:text-slate-300 transition">
-            ${profileAvatarHtml(m, 'w-5 h-5')}
-            ${escapeHtml(m)}
-            ${isMgrMember ? `<span title="${t('roleManagerBadge')}" class="text-[10px] text-violet-600 dark:text-violet-400">🛡️</span>` : ''}
-          </button>
+          <span class="inline-flex items-center rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300 overflow-hidden">
+            <button type="button" onclick="openMemberActions(${jsArg(m)})" title="${t('memberActionsTitle', { member: escapeHtml(m) })}"
+              class="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 hover:bg-indigo-100 dark:hover:bg-indigo-950 transition">
+              ${profileAvatarHtml(m, 'w-5 h-5')}
+              ${escapeHtml(m)}
+              ${isMgrMember ? `<span title="${t('roleManagerBadge')}" class="text-[10px] text-violet-600 dark:text-violet-400">🛡️</span>` : ''}
+            </button>
+            <button type="button" onclick="toggleQuickSplitMember(${jsArg(m)})"
+              title="${pinned ? escapeHtml(`− ${m}`) : escapeHtml(`+ ${m}`)}"
+              class="self-stretch px-1.5 text-sm font-black ${pinned ? 'text-indigo-600 dark:text-indigo-300 bg-indigo-100 dark:bg-indigo-950' : 'text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-300'} border-l border-slate-200 dark:border-slate-700 transition">
+              ${pinned ? '−' : '+'}
+            </button>
+          </span>
         `;
       }).join('');
+
+      const quickSplitBar = document.getElementById('quickSplitBar');
+      if (quickSplitMembers.length) {
+        quickSplitBar.classList.remove('hidden');
+        quickSplitBar.innerHTML = `
+          <span class="text-[10px] uppercase tracking-wider font-semibold text-slate-400">${t('quickSplitLabel')}</span>
+          ${quickSplitMembers.map(member => `
+            <button type="button" onclick="toggleQuickSplitMember(${jsArg(member)})"
+              class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-xs font-semibold text-indigo-700 dark:text-indigo-300">
+              ${profileAvatarHtml(member, 'w-4 h-4')}
+              ${escapeHtml(member)}
+              <span aria-hidden="true" class="text-indigo-400">×</span>
+            </button>
+          `).join('')}
+        `;
+      } else {
+        quickSplitBar.classList.add('hidden');
+        quickSplitBar.innerHTML = '';
+      }
 
       const { balancesByCurrency, settlements } = computeBalancesAndDebts(currentRoom);
 
@@ -4619,7 +4688,11 @@
         }
 
         await handleExpenseCurrencyChange();
-        setSplitMode('selected');
+        const quickSplitMembers = getQuickSplitMembers();
+        const quickSplitSelection = quickSplitMembers.length
+          ? Object.fromEntries(quickSplitMembers.map(member => [member, true]))
+          : null;
+        setSplitMode('selected', quickSplitSelection);
       }
 
       modal.classList.remove('hidden');
