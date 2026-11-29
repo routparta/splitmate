@@ -37,10 +37,6 @@
       .expense-row-actions { opacity: 0; }
       .expense-row:hover .expense-row-actions,
       .expense-row:focus-within .expense-row-actions { opacity: 1; }
-      .expense-row.has-delete-only:hover .expense-row-amount,
-      .expense-row.has-delete-only:focus-within .expense-row-amount { transform: translateX(-2.5rem); }
-      .expense-row.has-edit-delete:hover .expense-row-amount,
-      .expense-row.has-edit-delete:focus-within .expense-row-amount { transform: translateX(-4.5rem); }
     }
   </style>
 </head>
@@ -319,7 +315,7 @@
     <!-- Main Two-Column Content -->
     <div class="grid lg:grid-cols-12 gap-6 items-start">
       <!-- Left Column: Balances & Suggested Settlements (5 cols) -->
-      <div class="lg:col-span-5 space-y-6">
+      <div class="w-full min-w-0 lg:col-span-5 space-y-6">
         <!-- Suggested Settlements Card -->
         <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
           <div class="flex items-center justify-between mb-4">
@@ -344,7 +340,7 @@
       </div>
 
       <!-- Right Column: Expense & Activity Feed (7 cols) -->
-      <div class="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
+      <div class="w-full min-w-0 lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
         <div class="flex flex-col gap-3 mb-5">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <h2 data-i18n="expensesActivityTitle" class="text-base font-bold">Expenses & Activity</h2>
@@ -708,7 +704,7 @@
 
   <!-- MODAL: ADD / EDIT EXPENSE -->
   <div id="expenseModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 max-h-[calc(100vh-2rem)] overflow-y-auto shadow-xl border border-slate-200 dark:border-slate-800">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl w-full sm:max-w-lg p-4 sm:p-6 max-h-[calc(100vh-2rem)] overflow-x-hidden overflow-y-auto shadow-xl border border-slate-200 dark:border-slate-800">
       <div class="flex items-center justify-between mb-5">
         <h3 id="expenseModalTitle" data-i18n="addExpenseModalTitle" class="text-lg font-bold">Add an Expense</h3>
         <button onclick="closeExpenseModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white">✕</button>
@@ -723,8 +719,8 @@
             class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
         </div>
 
-        <div class="grid grid-cols-12 gap-3">
-          <div class="col-span-2">
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+          <div class="sm:col-span-2">
             <label data-i18n="currencyLabel" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Currency</label>
             <select id="expCurrency" onchange="handleExpenseCurrencyChange()" class="hidden">
               <option value="Kč">CZK</option>
@@ -753,16 +749,16 @@
               </div>
             </div>
           </div>
-          <div class="col-span-4">
+          <div class="sm:col-span-4">
             <label data-i18n="amountLabel" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Amount</label>
             <input type="number" id="expAmount" step="0.01" min="0.01" required placeholder="0.00"
               oninput="updateConversionPreview(); updateSplitPreview();"
               class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
           </div>
-          <div class="col-span-6">
+          <div class="sm:col-span-6">
             <label data-i18n="dateTimeLabel" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Date and time</label>
             <input type="datetime-local" id="expDate" required
-              class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              class="w-full min-w-0 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
           </div>
         </div>
 
@@ -783,7 +779,7 @@
           <p id="fxCurrencyModeNote" class="hidden text-[11px] text-indigo-700 dark:text-indigo-300"></p>
         </div>
 
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label data-i18n="paidByLabel" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Paid By</label>
             <select id="expPaidBy" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
@@ -806,7 +802,7 @@
         <!-- Split Mode Selector -->
         <div>
           <label data-i18n="splitMethodLabel" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Split Method</label>
-          <div class="grid grid-cols-3 gap-2 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
             <button type="button" onclick="setSplitMode('equal')" id="tabSplitEqual" data-i18n="splitEqualTab"
               class="py-1.5 px-2 rounded-lg text-xs font-semibold bg-white dark:bg-slate-700 shadow-sm text-indigo-600 dark:text-indigo-300 transition">
               Equally (All)
@@ -848,7 +844,7 @@
 
   <!-- MODAL: ADD FRIEND TO EXISTING GROUP -->
   <div id="addMemberModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-6 max-h-[calc(100vh-2rem)] overflow-y-auto shadow-xl border border-slate-200 dark:border-slate-800">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-full sm:max-w-sm w-full p-4 sm:p-6 max-h-[calc(100vh-2rem)] overflow-x-hidden overflow-y-auto shadow-xl border border-slate-200 dark:border-slate-800">
       <h3 data-i18n="addFriendModalTitle" class="text-lg font-bold mb-1">Add Friend to Group</h3>
       <p data-i18n="addFriendModalDesc" class="text-xs text-slate-500 dark:text-slate-400">New members can be included in future expenses immediately.</p>
       <p data-i18n="addFriendAccountNote" class="text-xs text-slate-500 dark:text-slate-400 mt-2 mb-4">An administrator must create an account before a member can sign in.</p>
@@ -4672,7 +4668,7 @@
         const historyOpen = expandedHistory.has(exp.id);
         const canModify = isSignedIn && canModifyExpense(exp);
         const expenseActionLayout = canModify
-          ? (isSettle ? 'has-delete-only pr-12' : 'has-edit-delete pr-20')
+          ? 'has-edit-delete pr-20'
           : '';
         const splitTooltip = expenseSplitTooltip(exp, displayValues);
         const pendingSettlement = exp.isSettlement && exp.settlementStatus === 'pending';
@@ -4682,11 +4678,11 @@
           && String(receiverName).toLowerCase() === String(currentUser.username).toLowerCase();
         return `
           <div>
-          <div class="group expense-row ${expenseActionLayout} relative flex items-center gap-2 sm:gap-3 p-2.5 sm:p-3.5 sm:pr-3 rounded-xl bg-slate-50/80 hover:bg-slate-100/80 dark:bg-slate-800/40 dark:hover:bg-slate-800/80 border border-slate-200/70 dark:border-slate-800 transition">
+          <div class="group expense-row ${expenseActionLayout} relative flex items-center gap-2 sm:gap-3 p-2.5 sm:p-3.5 rounded-xl bg-slate-50/80 hover:bg-slate-100/80 dark:bg-slate-800/40 dark:hover:bg-slate-800/80 border border-slate-200/70 dark:border-slate-800 transition">
             <button type="button" aria-label="${escapeHtml(exp.title || getCategoryLabel(exp.category))}" aria-expanded="${historyOpen}"
               onclick="toggleExpenseHistory(${jsArg(exp.id)})"
               class="flex flex-1 min-w-0 items-center justify-between gap-2 sm:gap-3 pr-0 transition-transform duration-200 text-left rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
-              <span class="flex items-center gap-2 sm:gap-3 min-w-0">
+              <span class="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
                 ${profileAvatarHtml(exp.paidBy, 'w-8 h-8 sm:w-10 sm:h-10')}
                 <span class="min-w-0 leading-tight">
                   <span class="block text-[10px] sm:text-[11px] text-slate-400">${escapeHtml(formatExpenseDate(exp.date))}</span>
@@ -4726,7 +4722,7 @@
                   <button onclick="openExpenseModal(${jsArg(exp.id)})" title="${t('editTitle')}" class="p-1.5 rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-500 hover:text-indigo-600">
                     ✏️
                   </button>
-                ` : ''}
+                ` : '<span class="w-7 h-7 shrink-0" aria-hidden="true"></span>'}
                 <button onclick="deleteExpense(${jsArg(exp.id)})" title="${t('deleteTitle')}" class="p-1.5 rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-500 hover:text-rose-600">
                   🗑️
                 </button>
