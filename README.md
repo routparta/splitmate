@@ -4,6 +4,14 @@
 
 SplitMate je webová aplikace pro sdílení skupinových výdajů a jejich jednoduché vyrovnání. Výdaje a skupiny se ukládají do Firebase. Skupinu může přes sdílený odkaz prohlížet kdokoliv; pro vytváření skupin a přidávání či úpravy výdajů je potřeba přihlášený účet. Přihlásit se lze uživatelským jménem a heslem; aplikace k uživatelskému jménu doplní `@splitmate.com`.
 
+### Struktura projektu
+
+- `index.html` obsahuje HTML rozhraní aplikace.
+- `styles.css` obsahuje vlastní styly nad Tailwind CSS.
+- `tailwind.config.js` obsahuje konfiguraci Tailwindu načítanou přímo v prohlížeči.
+- `src/app.js` je vstupní modul aplikace a obsahuje aplikační logiku včetně Firebase.
+- `src/translations.js` obsahuje české a anglické texty rozhraní.
+
 ### Hlavní funkce
 
 - Skupiny s vlastní měnou a seznamem členů.
