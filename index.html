@@ -30,8 +30,11 @@
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
     body { font-family: 'Inter', sans-serif; }
+    html, body { max-width: 100%; overflow-x: hidden; }
+    *, *::before, *::after { box-sizing: border-box; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .fixed.inset-0 > div { max-width: calc(100vw - 2rem); overflow-x: hidden; }
     .expense-row-actions { opacity: 1; }
     @media (hover: hover) and (pointer: fine) {
       .expense-row-actions { opacity: 0; }
@@ -222,7 +225,7 @@
   </main>
 
   <!-- VIEW 2: ACTIVE GROUP DASHBOARD -->
-  <main id="groupView" class="hidden flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-4">
+  <main id="groupView" class="hidden flex-1 max-w-5xl w-full max-w-[100vw] mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-4 overflow-x-hidden">
     <!-- Guest Read-Only Banner (shown when not signed in) -->
     <div id="guestReadOnlyBanner" class="hidden bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/80 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div class="flex items-center gap-2.5 text-xs sm:text-sm text-amber-900 dark:text-amber-200">
@@ -263,7 +266,7 @@
       </div>
 
       <button onclick="openExpenseModal()" id="mainAddExpenseBtn"
-        class="w-12 h-12 sm:w-16 sm:h-auto shrink-0 self-end sm:self-stretch sm:min-h-24 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-[0.99] text-white text-4xl sm:text-5xl leading-none font-light shadow-sm shadow-amber-500/20 flex items-center justify-center transition"
+        class="w-full h-12 sm:w-16 sm:h-auto shrink-0 sm:self-stretch sm:min-h-24 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-[0.99] text-white text-4xl sm:text-5xl leading-none font-light shadow-sm shadow-amber-500/20 flex items-center justify-center transition"
         title="Add Expense" aria-label="Add Expense">
         <span aria-hidden="true">+</span>
       </button>
@@ -958,6 +961,7 @@
         removePhotoBtn: "Remove photo",
         photoUpdated: "Profile photo updated.",
         splitForText: "Paid for: {names}",
+        paidForLabel: "Paid for:",
         openExpenseLink: "Open expense",
         groupStatsBtn: "Statistics",
         groupHistoryBtn: "History",
@@ -1258,6 +1262,7 @@
         removePhotoBtn: "Odstranit fotku",
         photoUpdated: "Profilová fotka byla aktualizována.",
         splitForText: "Placeno za: {names}",
+        paidForLabel: "Placeno za:",
         openExpenseLink: "Otevřít výdaj",
         groupStatsBtn: "Statistiky",
         groupHistoryBtn: "Historie",
@@ -4667,9 +4672,7 @@
 
         const historyOpen = expandedHistory.has(exp.id);
         const canModify = isSignedIn && canModifyExpense(exp);
-        const expenseActionLayout = canModify
-          ? 'has-edit-delete pr-20'
-          : '';
+        const expenseActionLayout = '';
         const splitTooltip = expenseSplitTooltip(exp, displayValues);
         const pendingSettlement = exp.isSettlement && exp.settlementStatus === 'pending';
         const receiverName = splitMembers[0] || '';
@@ -4692,7 +4695,15 @@
                   <span class="block text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
                     ${isSettle
                       ? `${escapeHtml(exp.paidBy)} → ${escapeHtml(receiver)}`
-                      : `${t('splitForText', { names: escapeHtml(splitMembers.join(', ')) })}`
+                      : `<span class="inline-flex items-center gap-1.5">
+                          <span>${escapeHtml(t('paidForLabel'))}</span>
+                          <span class="inline-flex items-center">
+                            ${splitMembers.slice(0, 5).map(member => `
+                              <span class="-ml-1 first:ml-0">${profileAvatarHtml(member, 'w-5 h-5')}</span>
+                            `).join('')}
+                            ${splitMembers.length > 5 ? `<span class="ml-1 text-[10px]">+${splitMembers.length - 5}</span>` : ''}
+                          </span>
+                        </span>`
                     }
                   </span>
                 </span>
@@ -4717,13 +4728,13 @@
               </button>
             ` : ''}
             ${canModify ? `
-              <div class="expense-row-actions absolute right-2.5 sm:right-3.5 top-1/2 -translate-y-1/2 flex items-center gap-1 transition-opacity duration-150">
+              <div class="expense-row-actions flex items-center justify-end gap-0.5 shrink-0 ${isSettle ? 'w-8' : 'w-16'} transition-opacity duration-150">
                 ${!isSettle ? `
-                  <button onclick="openExpenseModal(${jsArg(exp.id)})" title="${t('editTitle')}" class="p-1.5 rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-500 hover:text-indigo-600">
+                  <button onclick="openExpenseModal(${jsArg(exp.id)})" title="${t('editTitle')}" class="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-500 hover:text-indigo-600">
                     ✏️
                   </button>
-                ` : '<span class="w-7 h-7 shrink-0" aria-hidden="true"></span>'}
-                <button onclick="deleteExpense(${jsArg(exp.id)})" title="${t('deleteTitle')}" class="p-1.5 rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-500 hover:text-rose-600">
+                ` : '<span class="w-0 h-8 shrink-0" aria-hidden="true"></span>'}
+                <button onclick="deleteExpense(${jsArg(exp.id)})" title="${t('deleteTitle')}" class="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-500 hover:text-rose-600">
                   🗑️
                 </button>
               </div>
