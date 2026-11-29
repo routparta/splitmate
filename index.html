@@ -292,18 +292,36 @@
               <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
               <span data-i18n="whoOwesWhomTitle">Who Owes Whom</span>
             </h2>
-            <span data-i18n="simplifiedBadge" class="text-[11px] font-medium text-slate-400">Simplified</span>
+            <div class="flex items-center gap-2">
+              <span data-i18n="simplifiedBadge" class="text-[11px] font-medium text-slate-400">Simplified</span>
+              <button type="button" id="settlementsCardToggle" onclick="toggleDashboardCard('settlements')"
+                aria-label="Expand" aria-expanded="false" aria-controls="settlementsList" title="Expand"
+                class="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:text-white dark:hover:bg-slate-800 transition">⌄</button>
+            </div>
           </div>
-          <div id="settlementsList" class="space-y-3">
-            <!-- Rendered dynamically -->
+          <div class="relative">
+            <div id="settlementsList" class="space-y-3 max-h-40 overflow-hidden">
+              <!-- Rendered dynamically -->
+            </div>
+            <button type="button" id="settlementsCardMore" onclick="toggleDashboardCard('settlements')"
+              aria-label="Expand" aria-expanded="false" aria-controls="settlementsList" class="hidden absolute inset-x-0 bottom-0 h-8 items-end justify-center pb-0.5 text-xl leading-none tracking-widest text-slate-400 bg-gradient-to-t from-white dark:from-slate-900 to-transparent">…</button>
           </div>
         </div>
 
         <!-- Member Net Balances Card -->
         <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
-          <h2 data-i18n="netBalancesTitle" class="text-base font-bold mb-4">Net Member Balances</h2>
-          <div id="memberBalancesList" class="space-y-3">
-            <!-- Rendered dynamically -->
+          <div class="flex items-center justify-between gap-2 mb-4">
+            <h2 data-i18n="netBalancesTitle" class="text-base font-bold">Net Member Balances</h2>
+            <button type="button" id="balancesCardToggle" onclick="toggleDashboardCard('balances')"
+              aria-label="Expand" aria-expanded="false" aria-controls="memberBalancesList" title="Expand"
+              class="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:text-white dark:hover:bg-slate-800 transition">⌄</button>
+          </div>
+          <div class="relative">
+            <div id="memberBalancesList" class="space-y-3 max-h-40 overflow-hidden">
+              <!-- Rendered dynamically -->
+            </div>
+            <button type="button" id="balancesCardMore" onclick="toggleDashboardCard('balances')"
+              aria-label="Expand" aria-expanded="false" aria-controls="memberBalancesList" class="hidden absolute inset-x-0 bottom-0 h-8 items-end justify-center pb-0.5 text-xl leading-none tracking-widest text-slate-400 bg-gradient-to-t from-white dark:from-slate-900 to-transparent">…</button>
           </div>
         </div>
       </div>
@@ -363,6 +381,12 @@
                 <button type="button" id="expensePreviousPage" onclick="changeExpensePage(-1)"
                   class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed dark:bg-slate-800 dark:hover:bg-slate-700 transition"
                   data-i18n="previousPageBtn">Previous</button>
+                <label class="inline-flex items-center gap-1.5 text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                  <span data-i18n="pageNumberLabel">Page</span>
+                  <input type="number" id="expensePageInput" min="1" value="1" onchange="goToExpensePage(this.value)"
+                    class="w-14 px-2 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  <span>/ <span id="expensePageCount">1</span></span>
+                </label>
                 <button type="button" id="expenseNextPage" onclick="changeExpensePage(1)"
                   class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed dark:bg-slate-800 dark:hover:bg-slate-700 transition"
                   data-i18n="nextPageBtn">Next</button>

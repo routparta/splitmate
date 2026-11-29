@@ -66,6 +66,8 @@ const historyLoading = new Set();
 const expensesPerPage = 15;
 let expensePage = 1;
 let lastExpenseFilterKey = null;
+let settlementsCollapsed = true;
+let memberBalancesCollapsed = true;
 
 const CATEGORY_TRANSLATION_KEY = {
   "Food & Drinks": "catFood",
@@ -2250,12 +2252,33 @@ window.openExpenseFromHistory = function(expenseId) {
     showToast(t('toastExpenseGone'), "⚠️");
     return;
   }
+
+  document.getElementById('expenseSearch').value = '';
+  document.getElementById('categoryFilter').value = 'all';
+  document.getElementById('expenseDateMode').value = 'all';
+  document.getElementById('expenseDateFrom').value = '';
+  document.getElementById('expenseDateTo').value = '';
+  document.getElementById('expenseRecentDaysControl').classList.add('hidden');
+  document.getElementById('expenseDateRangeControls').classList.add('hidden');
+  lastExpenseFilterKey = JSON.stringify([
+    currentRoom.code,
+    '',
+    'all',
+    'all',
+    document.getElementById('expenseRecentDays').value,
+    '',
+    ''
+  ]);
+  const expenseIndex = [...currentRoom.expenses]
+    .sort(compareExpensesNewestFirst)
+    .findIndex(exp => exp.id === expenseId);
+  expensePage = Math.floor(expenseIndex / expensesPerPage) + 1;
   expandedHistory.add(expenseId);
   renderDashboard();
   setTimeout(() => {
-    document.querySelectorAll('[data-hist-id]').forEach(el => {
-      if (el.dataset.histId === expenseId) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    });
+    const historyElement = Array.from(document.querySelectorAll('[data-hist-id]'))
+      .find(el => el.dataset.histId === expenseId);
+    historyElement?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, 100);
 };
 
@@ -3571,6 +3594,23 @@ window.changeExpensePage = function(delta) {
   window.renderDashboard();
 };
 
+window.goToExpensePage = function(page) {
+  const requestedPage = Number(page);
+  if (!Number.isInteger(requestedPage)) {
+    document.getElementById('expensePageInput').value = expensePage;
+    return;
+  }
+  expensePage = Math.max(1, requestedPage);
+  window.renderDashboard();
+};
+
+window.toggleDashboardCard = function(card) {
+  if (card === 'settlements') settlementsCollapsed = !settlementsCollapsed;
+  else if (card === 'balances') memberBalancesCollapsed = !memberBalancesCollapsed;
+  else return;
+  window.renderDashboard();
+};
+
 window.renderDashboard = function() {
   if (!currentRoom) return;
   updatePendingSyncButton();
@@ -3731,6 +3771,7 @@ window.renderDashboard = function() {
       `;
     }).join('');
   }
+  updateCollapsibleDashboardCard('settlements', settlementsCollapsed);
 
   const balancesEl = document.getElementById('memberBalancesList');
   balancesEl.innerHTML = alphabetizedMembers.map(m => {
@@ -3765,6 +3806,7 @@ window.renderDashboard = function() {
       </div>
     `;
   }).join('');
+  updateCollapsibleDashboardCard('balances', memberBalancesCollapsed);
 
   const query = document.getElementById('expenseSearch').value.trim().toLowerCase();
   const catFilter = document.getElementById('categoryFilter').value;
@@ -3822,6 +3864,10 @@ window.renderDashboard = function() {
     end: Math.min(firstVisibleExpense + expensesPerPage, expenses.length),
     total: expenses.length
   });
+  const pageInput = document.getElementById('expensePageInput');
+  pageInput.max = pageCount;
+  pageInput.value = expensePage;
+  document.getElementById('expensePageCount').textContent = pageCount;
   document.getElementById('expensePreviousPage').disabled = expensePage <= 1;
   document.getElementById('expenseNextPage').disabled = expensePage >= pageCount;
 
@@ -3920,6 +3966,24 @@ window.renderDashboard = function() {
   // Load history lazily, only for rows the user has opened
   expandedHistory.forEach(id => ensureHistoryLoaded(id));
 };
+
+function updateCollapsibleDashboardCard(card, collapsed) {
+  const list = document.getElementById(card === 'settlements' ? 'settlementsList' : 'memberBalancesList');
+  const toggle = document.getElementById(`${card}CardToggle`);
+  const more = document.getElementById(`${card}CardMore`);
+  list.classList.toggle('max-h-40', collapsed);
+  list.classList.toggle('overflow-hidden', collapsed);
+  const hasHiddenContent = collapsed && list.scrollHeight > list.clientHeight;
+  more.classList.toggle('hidden', !hasHiddenContent);
+  more.classList.toggle('flex', hasHiddenContent);
+  more.setAttribute('aria-label', t('expandCard'));
+  more.setAttribute('aria-expanded', String(!collapsed));
+  toggle.setAttribute('aria-expanded', String(!collapsed));
+  toggle.setAttribute('aria-controls', list.id);
+  toggle.setAttribute('aria-label', t(collapsed ? 'expandCard' : 'collapseCard'));
+  toggle.title = t(collapsed ? 'expandCard' : 'collapseCard');
+  toggle.textContent = collapsed ? '⌄' : '⌃';
+}
 
 // --- Expense Modal & Multi-Currency Splitting Logic ---
 function getExpenseCurrency() {
