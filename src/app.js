@@ -3170,12 +3170,19 @@ window.deactivateGroupMember = async function(member) {
   }
   const roomCode = currentRoom.code;
   try {
+    const monthsCollection = collection(db, 'splitmate_rooms', roomCode, 'months');
+    const monthsSnapshot = await getDocs(monthsCollection);
+    const monthRefsById = new Map(monthsSnapshot.docs.map(monthSnap => [monthSnap.id, monthSnap.ref]));
+    const currentMonthKey = monthKeyFromDate(new Date().toISOString());
+    if (!monthRefsById.has(currentMonthKey)) {
+      monthRefsById.set(currentMonthKey, doc(db, 'splitmate_rooms', roomCode, 'months', currentMonthKey));
+    }
+    const monthRefs = Array.from(monthRefsById.values());
     const result = await runTransaction(db, async tx => {
       const roomRef = doc(db, 'splitmate_rooms', roomCode);
-      const monthsRef = collection(db, 'splitmate_rooms', roomCode, 'months');
       const [roomSnap, monthsSnap] = await Promise.all([
         tx.get(roomRef),
-        tx.get(monthsRef)
+        Promise.all(monthRefs.map(monthRef => tx.get(monthRef)))
       ]);
       if (!roomSnap.exists()) throw errWithCode('room-not-found');
       const freshMeta = roomSnap.data();
