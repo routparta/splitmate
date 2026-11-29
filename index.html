@@ -718,14 +718,20 @@
         <input type="hidden" id="editingExpenseId" value="" />
 
         <div>
-          <label data-i18n="descriptionLabel" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Description</label>
+          <label data-i18n="descriptionLabel" class="block text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Description</label>
           <input type="text" id="expTitle" required data-i18n-placeholder="descriptionPlaceholder" placeholder="e.g., Dinner at Trattoria, Uber to Airport"
             class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
-          <div class="sm:col-span-2">
-            <label data-i18n="currencyLabel" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Currency</label>
+        <div class="grid grid-cols-12 gap-2 sm:gap-3">
+          <div class="col-span-8 sm:col-span-7">
+            <label data-i18n="amountLabel" class="block text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Amount</label>
+            <input type="number" id="expAmount" step="0.01" min="0.01" required placeholder="0.00"
+              oninput="updateConversionPreview(); updateSplitPreview();"
+              class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div class="col-span-4 sm:col-span-5">
+            <label data-i18n="currencyLabel" class="block text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Currency</label>
             <select id="expCurrency" onchange="handleExpenseCurrencyChange()" class="hidden">
               <option value="Kč">CZK</option>
               <option value="€">EUR</option>
@@ -753,14 +759,8 @@
               </div>
             </div>
           </div>
-          <div class="sm:col-span-4">
-            <label data-i18n="amountLabel" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Amount</label>
-            <input type="number" id="expAmount" step="0.01" min="0.01" required placeholder="0.00"
-              oninput="updateConversionPreview(); updateSplitPreview();"
-              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-          </div>
-          <div class="sm:col-span-6">
-            <label data-i18n="dateTimeLabel" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Date and time</label>
+          <div class="col-span-12">
+            <label data-i18n="dateTimeLabel" class="block text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Date and time</label>
             <input type="datetime-local" id="expDate" required
               class="w-full min-w-0 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
           </div>
@@ -783,15 +783,15 @@
           <p id="fxCurrencyModeNote" class="hidden text-[11px] text-indigo-700 dark:text-indigo-300"></p>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="grid grid-cols-2 gap-2 sm:gap-3">
           <div>
-            <label data-i18n="paidByLabel" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Paid By</label>
+            <label data-i18n="paidByLabel" class="block text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Paid By</label>
             <select id="expPaidBy" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
               <!-- Populated dynamically -->
             </select>
           </div>
           <div>
-            <label data-i18n="categoryLabel" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Category</label>
+            <label data-i18n="categoryLabel" class="block text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Category</label>
             <select id="expCategory" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
               <option value="Food & Drinks" data-i18n="catFoodOption">🍔 Food & Drinks</option>
               <option value="Transport" data-i18n="catTransportOption" selected>🚕 Transport</option>
@@ -805,7 +805,7 @@
 
         <!-- Split Mode Selector -->
         <div>
-          <label data-i18n="splitMethodLabel" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Split Method</label>
+          <label data-i18n="splitMethodLabel" class="block text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Split Method</label>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
             <button type="button" onclick="setSplitMode('equal')" id="tabSplitEqual" data-i18n="splitEqualTab"
               class="py-1.5 px-2 rounded-lg text-xs font-semibold bg-white dark:bg-slate-700 shadow-sm text-indigo-600 dark:text-indigo-300 transition">
