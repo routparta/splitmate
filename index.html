@@ -241,6 +241,10 @@
     <!-- Group actions -->
     <div class="w-full bg-white dark:bg-slate-900 rounded-xl p-2 shadow-sm border border-slate-200 dark:border-slate-800">
       <div class="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2">
+        <button type="button" id="syncPendingChangesBtn" onclick="syncPendingChanges()" disabled
+          class="w-full sm:w-auto inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg bg-amber-50 hover:bg-amber-100 disabled:hover:bg-amber-50 dark:bg-amber-950/50 dark:hover:bg-amber-900/70 disabled:dark:hover:bg-amber-950/50 text-[11px] font-semibold text-amber-700 dark:text-amber-200 disabled:opacity-70 disabled:cursor-not-allowed transition"
+          data-i18n="syncButtonOffline">Cloud offline</button>
+
         <button onclick="openGroupManageModal()" id="manageGroupBtn"
           class="hidden w-full sm:w-auto inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg bg-violet-50 hover:bg-violet-100 dark:bg-violet-950/60 dark:hover:bg-violet-900/70 text-[11px] font-semibold text-violet-700 dark:text-violet-200 border border-violet-200/80 dark:border-violet-800 transition">
           <span>🛡️</span>
@@ -834,6 +838,32 @@
             class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">Add Friend</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- MODAL: OFFLINE SYNC CONFLICT -->
+  <div id="mergeConflictModal" class="hidden fixed inset-0 z-[60] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="mergeConflictTitle">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-2xl w-full p-5 sm:p-6 max-h-[calc(100vh-2rem)] overflow-y-auto shadow-xl border border-slate-200 dark:border-slate-800">
+      <h3 id="mergeConflictTitle" data-i18n="mergeConflictTitle" class="text-lg font-bold mb-2">Resolve a sync conflict</h3>
+      <p data-i18n="mergeConflictDesc" class="text-sm text-slate-600 dark:text-slate-300 mb-4">This expense changed in the cloud while your local change was waiting. Choose which version to keep.</p>
+      <div class="grid sm:grid-cols-2 gap-3 mb-5">
+        <section class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800">
+          <h4 data-i18n="mergeConflictLocalLabel" class="text-xs font-bold uppercase tracking-wide text-amber-800 dark:text-amber-200 mb-3">Your local version</h4>
+          <div id="mergeConflictLocalVersion" class="space-y-2"></div>
+        </section>
+        <section class="p-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800">
+          <h4 data-i18n="mergeConflictCloudLabel" class="text-xs font-bold uppercase tracking-wide text-indigo-800 dark:text-indigo-200 mb-3">Current cloud version</h4>
+          <div id="mergeConflictCloudVersion" class="space-y-2"></div>
+        </section>
+      </div>
+      <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+        <button type="button" onclick="resolvePendingConflict('later')" data-i18n="mergeConflictLaterBtn"
+          class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition">Decide later</button>
+        <button type="button" onclick="resolvePendingConflict('cloud')" data-i18n="mergeConflictKeepCloudBtn"
+          class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition">Keep cloud version</button>
+        <button type="button" onclick="resolvePendingConflict('local')" data-i18n="mergeConflictKeepLocalBtn"
+          class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition">Use my version</button>
+      </div>
     </div>
   </div>
 

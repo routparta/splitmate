@@ -43,8 +43,14 @@ const firebaseConfig = {
 let db = null;
 let auth = null;
 let cloudReady = false;
+let cloudOnline = false;
 let unsubscribeRoom = null;
 let unsubscribeMonths = null;
+let roomSnapshotServerAvailable = false;
+let monthsSnapshotServerAvailable = false;
+let pendingSyncInProgress = false;
+let pendingConflict = null;
+let pendingStorageErrorShown = false;
 
 // Data model v2:
 //   splitmate_rooms/{CODE}                  -> group meta (name, currency, members, managers, ...)
@@ -86,7 +92,7 @@ function t(key, vars = {}) {
 function updateCloudBadge() {
   const badge = document.getElementById('cloudStatusBadge');
   if (!badge) return;
-  if (cloudReady) {
+  if (cloudReady && (!currentRoom || (cloudOnline && navigator.onLine))) {
     badge.title = t('cloudConnected');
     badge.setAttribute('aria-label', t('cloudConnected'));
     badge.className = "ml-1 sm:ml-1.5 inline-block w-2.5 h-2.5 rounded-full bg-emerald-500 border border-emerald-600";
@@ -155,6 +161,7 @@ function setCurrentUser(user) {
   if (user) profilePhotoCache[String(user.username).toLowerCase()] = user.photoUrl || '';
   renderAuthHeader();
   if (currentRoom) renderDashboard();
+  updatePendingSyncButton();
 }
 
 async function resolveRegisteredUser(fbUser) {
@@ -1127,6 +1134,190 @@ function applyChangeToMonthMap(map, change) {
   }
 }
 
+function pendingChangesPrefix(code) {
+  return `splitmate_pending_${code}_`;
+}
+
+function readPendingChanges(code) {
+  const prefix = pendingChangesPrefix(code);
+  const changes = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key || !key.startsWith(prefix)) continue;
+      const change = JSON.parse(localStorage.getItem(key));
+      if (!change || typeof change.id !== 'string' || !change.expense || !change.expense.id) {
+        throw new Error(`Invalid pending change stored at ${key}`);
+      }
+      changes.push(change);
+    }
+    pendingStorageErrorShown = false;
+    return changes.sort((a, b) => a.queuedAt - b.queuedAt || a.id.localeCompare(b.id));
+  } catch (err) {
+    console.error("Could not read pending changes:", err);
+    if (!pendingStorageErrorShown) showToast(t('pendingQueueReadFailed'), "⚠️");
+    pendingStorageErrorShown = true;
+    return null;
+  }
+}
+
+function writePendingChange(code, change) {
+  try {
+    localStorage.setItem(
+      `${pendingChangesPrefix(code)}${change.id}`,
+      JSON.stringify(change)
+    );
+    pendingStorageErrorShown = false;
+    updatePendingSyncButton();
+    return true;
+  } catch (err) {
+    console.error("Could not store pending change:", err);
+    showToast(t('pendingQueueWriteFailed'), "⚠️");
+    return false;
+  }
+}
+
+function removePendingChange(code, changeId) {
+  try {
+    localStorage.removeItem(`${pendingChangesPrefix(code)}${changeId}`);
+    return true;
+  } catch (err) {
+    console.error("Could not remove pending change:", err);
+    showToast(t('pendingQueueWriteFailed'), "⚠️");
+    return false;
+  }
+}
+
+function cloneExpense(expense) {
+  return expense == null ? null : JSON.parse(JSON.stringify(expense));
+}
+
+function canonicalExpenseValue(value) {
+  if (value == null || typeof value !== 'object') return value;
+  if (typeof value.toMillis === 'function') return { __timestamp: value.toMillis() };
+  if (value.nanoseconds !== undefined && Number.isFinite(Number(value.seconds))) {
+    return {
+      __timestamp: Number(value.seconds) * 1000 + Number(value.nanoseconds || 0) / 1000000
+    };
+  }
+  if (value._nanoseconds !== undefined && Number.isFinite(Number(value._seconds))) {
+    return {
+      __timestamp: Number(value._seconds) * 1000 + Number(value._nanoseconds || 0) / 1000000
+    };
+  }
+  if (Array.isArray(value)) return value.map(canonicalExpenseValue);
+  return Object.keys(value).sort().reduce((result, key) => {
+    result[key] = canonicalExpenseValue(value[key]);
+    return result;
+  }, {});
+}
+
+function expensesMatch(a, b) {
+  if (a == null || b == null) return a == null && b == null;
+  return JSON.stringify(canonicalExpenseValue(a)) === JSON.stringify(canonicalExpenseValue(b));
+}
+
+function visibleMonthMap(code) {
+  const base = legacyExpenses && roomMeta && roomMeta.code === code
+    ? groupByMonth(legacyExpenses)
+    : monthsCache;
+  const map = {};
+  Object.entries(base || {}).forEach(([key, expenses]) => { map[key] = [...expenses]; });
+  const pending = readPendingChanges(code) || [];
+  pending.forEach(change => applyChangeToMonthMap(map, {
+    type: 'upsert',
+    expense: change.expense
+  }));
+  pruneEmptyMonths(map);
+  return map;
+}
+
+function queueExpenseChange(code, expense, action, before) {
+  const id = `op_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+  const queued = {
+    id,
+    action,
+    before: cloneExpense(before),
+    expense: cloneExpense(expense),
+    actorUid: currentUser && currentUser.uid,
+    actorUsername: currentUser && currentUser.username,
+    queuedAt: Date.now()
+  };
+  if (!writePendingChange(code, queued)) return false;
+  rebuildCurrentRoom();
+  return 'queued';
+}
+
+function setCloudOnline(online) {
+  cloudOnline = Boolean(online && cloudReady && navigator.onLine);
+  updateCloudBadge();
+  updatePendingSyncButton();
+}
+
+function updatePendingSyncButton() {
+  const button = document.getElementById('syncPendingChangesBtn');
+  if (!button) return;
+  if (!currentRoom) {
+    button.disabled = true;
+    return;
+  }
+
+  const pending = readPendingChanges(currentRoom.code);
+  const isOnline = Boolean(cloudReady && cloudOnline && navigator.onLine);
+  if (pending === null) {
+    button.textContent = t('syncButtonQueueError');
+    button.disabled = true;
+  } else if (pendingConflict) {
+    button.textContent = t('syncButtonConflict');
+    button.disabled = true;
+  } else if (pendingSyncInProgress) {
+    button.textContent = t('syncButtonSyncing');
+    button.disabled = true;
+  } else if (!pending.length) {
+    button.textContent = isOnline ? t('syncButtonSynced') : t('syncButtonOffline');
+    button.disabled = true;
+  } else if (!isOnline) {
+    button.textContent = t('syncButtonPendingOffline', { count: pending.length });
+    button.disabled = true;
+  } else if (!currentUser) {
+    button.textContent = t('syncButtonSignIn', { count: pending.length });
+    button.disabled = true;
+  } else {
+    button.textContent = t('syncButtonReady', { count: pending.length });
+    button.disabled = false;
+  }
+}
+
+window.addEventListener('offline', () => {
+  roomSnapshotServerAvailable = false;
+  monthsSnapshotServerAvailable = false;
+  setCloudOnline(false);
+});
+
+window.addEventListener('online', () => {
+  if (currentRoom && cloudReady && db) {
+    getDocFromServer(doc(db, 'splitmate_rooms', currentRoom.code))
+      .then(() => {
+        roomSnapshotServerAvailable = true;
+        setCloudOnline(true);
+      })
+      .catch(err => {
+        console.warn("Cloud reconnect check failed:", err);
+        roomSnapshotServerAvailable = false;
+        monthsSnapshotServerAvailable = false;
+        setCloudOnline(false);
+      });
+  } else {
+    setCloudOnline(false);
+  }
+});
+
+window.addEventListener('storage', event => {
+  if (!currentRoom || !event.key
+    || !event.key.startsWith(pendingChangesPrefix(currentRoom.code))) return;
+  rebuildCurrentRoom();
+});
+
 function findMonthKeyOfExpense(id) {
   for (const [key, list] of Object.entries(monthsCache)) {
     if ((list || []).some(e => e.id === id)) return key;
@@ -1137,15 +1328,17 @@ function findMonthKeyOfExpense(id) {
 // Rebuild the flat currentRoom object from meta + months, then re-render
 function rebuildCurrentRoom() {
   if (!roomMeta) return;
+  const visible = visibleMonthMap(roomMeta.code);
   currentRoom = {
     ...roomMeta,
     managers: normalizeManagers(roomMeta),
-    expenses: assembleExpenses(),
-    deletedExpenses: assembleExpenses(monthsCache, 'deleted'),
+    expenses: assembleExpenses(visible),
+    deletedExpenses: assembleExpenses(visible, 'deleted'),
     _legacy: Boolean(legacyExpenses)
   };
   saveRoomToLocalCache(currentRoom);
   renderDashboard();
+  updatePendingSyncButton();
   const manageModal = document.getElementById('groupManageModal');
   if (manageModal && !manageModal.classList.contains('hidden')) {
     if (!isGroupManager(currentRoom)) {
@@ -1381,7 +1574,7 @@ function buildHistoryEntry(action, before, after) {
 // Transactional read-modify-write of the affected month doc(s): no lost updates.
 // Permission is re-checked against the fresh data inside the transaction, and the
 // history entry is written atomically with the change.
-async function commitMonthChange(code, keys, change, historyEntry = null) {
+async function commitMonthChange(code, keys, change, historyEntry = null, expectedBefore = undefined) {
   const uniqueKeys = Array.from(new Set(keys.filter(Boolean)));
   const refFor = (k) => doc(db, 'splitmate_rooms', code, 'months', k);
   const result = await runTransaction(db, async (tx) => {
@@ -1390,6 +1583,26 @@ async function commitMonthChange(code, keys, change, historyEntry = null) {
       ...Object.keys(monthsCache || {})
     ].filter(Boolean)));
     const snaps = await Promise.all(allKeys.map(k => tx.get(refFor(k))));
+    const map = {};
+    uniqueKeys.forEach((k, i) => {
+      map[k] = snaps[i].exists() ? [...(snaps[i].data().expenses || [])] : [];
+    });
+    const id = change.type === 'delete' ? change.id : change.expense.id;
+    const existing = findExpenseInMap(map, id);
+    if (expectedBefore !== undefined && !expensesMatch(existing, expectedBefore)) {
+      if (expensesMatch(existing, change.expense)) {
+        return { map, alreadyApplied: true };
+      }
+      const conflict = errWithCode('conflict');
+      conflict.serverExpense = cloneExpense(existing);
+      conflict.serverMonths = {};
+      allKeys.forEach((key, index) => {
+        conflict.serverMonths[key] = snaps[index].exists()
+          ? [...(snaps[index].data().expenses || [])]
+          : null;
+      });
+      throw conflict;
+    }
     if (change.type === 'upsert' && change.expense.isSettlement) {
       const roomSnap = await tx.get(doc(db, 'splitmate_rooms', code));
       if (!roomSnap.exists()) throw errWithCode('settlement-limit');
@@ -1444,12 +1657,6 @@ async function commitMonthChange(code, keys, change, historyEntry = null) {
         }
       }
     }
-    const map = {};
-    uniqueKeys.forEach((k, i) => {
-      map[k] = snaps[i].exists() ? [...(snaps[i].data().expenses || [])] : [];
-    });
-    const id = change.type === 'delete' ? change.id : change.expense.id;
-    const existing = findExpenseInMap(map, id);
     if (existing) {
       if (!canModifyExpense(existing)) throw errWithCode('forbidden');
       if (existing.deleted) throw errWithCode('gone');
@@ -1468,15 +1675,167 @@ async function commitMonthChange(code, keys, change, historyEntry = null) {
         at: serverTimestamp()
       });
     }
-    return map;
+    return { map, alreadyApplied: false };
   });
   if (currentRoom && currentRoom.code === code) {
-    Object.entries(result).forEach(([k, list]) => {
+    Object.entries(result.map).forEach(([k, list]) => {
       if (list.length) monthsCache[k] = list; else delete monthsCache[k];
     });
     rebuildCurrentRoom();
   }
+  return result;
 }
+
+function isNetworkError(err) {
+  const code = String(err && err.code || '').split('/').pop();
+  return !navigator.onLine
+    || ['unavailable', 'deadline-exceeded', 'network-request-failed'].includes(code);
+}
+
+function showPendingConflict(change, serverExpense) {
+  pendingConflict = { change, serverExpense: cloneExpense(serverExpense) };
+  const localVersion = document.getElementById('mergeConflictLocalVersion');
+  const cloudVersion = document.getElementById('mergeConflictCloudVersion');
+  localVersion.innerHTML = renderConflictExpense(change.expense);
+  cloudVersion.innerHTML = renderConflictExpense(serverExpense);
+  document.getElementById('mergeConflictModal').classList.remove('hidden');
+  updatePendingSyncButton();
+}
+
+function renderConflictExpense(expense) {
+  if (!expense) {
+    return `<p class="text-sm text-slate-500 dark:text-slate-400">${t('mergeConflictMissing')}</p>`;
+  }
+  const roomCurrency = (currentRoom && currentRoom.currency) || expense.originalCurrency || '';
+  const rows = [
+    [t('descriptionLabel'), expense.title || ''],
+    [t('amountLabel'), expenseAmountLabel(expense, roomCurrency)],
+    [t('dateTimeLabel'), expense.date || ''],
+    [t('paidByLabel'), expense.paidBy || ''],
+    [t('categoryLabel'), getCategoryLabel(expense.category || '')],
+    [t('splitMethodLabel'), expenseSplitsLabel(expense)]
+  ];
+  return `<dl class="space-y-1.5">${rows.map(([label, value]) => `
+    <div class="grid grid-cols-[auto_1fr] gap-3 text-xs">
+      <dt class="text-slate-500 dark:text-slate-400">${escapeHtml(label)}</dt>
+      <dd class="text-right font-medium break-words">${escapeHtml(value)}</dd>
+    </div>
+  `).join('')}</dl>`;
+}
+
+window.resolvePendingConflict = async function(choice) {
+  if (!pendingConflict || !currentRoom) return;
+  const { change, serverExpense } = pendingConflict;
+  if (choice === 'later') {
+    pendingConflict = null;
+    document.getElementById('mergeConflictModal').classList.add('hidden');
+    updatePendingSyncButton();
+    return;
+  }
+  const pending = readPendingChanges(currentRoom.code);
+  if (!pending) return;
+  document.getElementById('mergeConflictModal').classList.add('hidden');
+  pendingConflict = null;
+
+  if (choice === 'local') {
+    change.before = cloneExpense(serverExpense);
+    if (change.action !== 'deleted') change.action = serverExpense ? 'edited' : 'created';
+    if (!writePendingChange(currentRoom.code, change)) {
+      showPendingConflict(change, serverExpense);
+      return;
+    }
+    rebuildCurrentRoom();
+    await window.syncPendingChanges();
+    return;
+  }
+
+  const related = pending.filter(item => item.expense.id === change.expense.id);
+  let removed = true;
+  for (const item of related) {
+    removed = removePendingChange(currentRoom.code, item.id) && removed;
+  }
+  if (!removed) {
+    showPendingConflict(change, serverExpense);
+    return;
+  }
+  rebuildCurrentRoom();
+  showToast(t('mergeConflictKeptCloud'), "☁️");
+};
+
+window.syncPendingChanges = async function() {
+  if (!currentRoom || pendingSyncInProgress || pendingConflict) return;
+  if (!requireSignedIn()) return;
+  if (!cloudReady || !db || !navigator.onLine) {
+    setCloudOnline(false);
+    return;
+  }
+
+  const code = currentRoom.code;
+  pendingSyncInProgress = true;
+  updatePendingSyncButton();
+  try {
+    const roomSnap = await getDocFromServer(doc(db, 'splitmate_rooms', code));
+    if (!roomSnap.exists()) {
+      showToast(t('pendingRoomMissing'), "⚠️");
+      return;
+    }
+    roomSnapshotServerAvailable = true;
+    setCloudOnline(true);
+    if (!(await ensureMigrated())) return;
+
+    while (true) {
+      const pending = readPendingChanges(code);
+      if (!pending) return;
+      if (!pending.length) break;
+      const change = pending[0];
+      if (change.actorUid !== currentUser.uid) {
+        showToast(t('syncDifferentAccount'), "🔒");
+        return;
+      }
+      const keys = [
+        monthKeyFromDate(change.expense.date),
+        change.before ? monthKeyFromDate(change.before.date) : null,
+        findMonthKeyOfExpense(change.expense.id)
+      ];
+      try {
+        await commitMonthChange(
+          code,
+          keys,
+          { type: 'upsert', expense: change.expense },
+          buildHistoryEntry(change.action, change.before, change.expense),
+          change.before
+        );
+      } catch (err) {
+        if (err && err.code === 'conflict') {
+          Object.entries(err.serverMonths || {}).forEach(([key, expenses]) => {
+            if (expenses && expenses.length) monthsCache[key] = expenses;
+            else delete monthsCache[key];
+          });
+          rebuildCurrentRoom();
+          showPendingConflict(change, err.serverExpense);
+          return;
+        }
+        throw err;
+      }
+      if (!removePendingChange(code, change.id)) return;
+      rebuildCurrentRoom();
+    }
+    showToast(t('pendingSyncComplete'));
+  } catch (err) {
+    console.error("Could not sync pending changes:", err);
+    if (isNetworkError(err)) {
+      roomSnapshotServerAvailable = false;
+      monthsSnapshotServerAvailable = false;
+      setCloudOnline(false);
+      showToast(t('toastCloudSaveFailed'), "⚠️");
+    } else {
+      showToast(t('pendingSyncFailed'), "⚠️");
+    }
+  } finally {
+    pendingSyncInProgress = false;
+    updatePendingSyncButton();
+  }
+};
 
 function reportSaveError(err) {
   console.error("Saving expense failed:", err);
@@ -1489,7 +1848,6 @@ function reportSaveError(err) {
 async function saveExpense(expense, { action = null, before = null } = {}) {
   if (!currentRoom) return false;
   const roomCode = currentRoom.code;
-  if (!(await ensureMigrated())) return false;
   if (!before) before = (currentRoom.expenses || []).find(e => e.id === expense.id) || null;
   if (!action) action = before ? 'edited' : 'created';
   if (before && !canModifyExpense(before)) {
@@ -1497,6 +1855,12 @@ async function saveExpense(expense, { action = null, before = null } = {}) {
     return false;
   }
   const change = { type: 'upsert', expense };
+  const pending = readPendingChanges(roomCode);
+  if (!pending) return false;
+  if (!(cloudReady && db && cloudOnline && pending.length === 0)) {
+    return queueExpenseChange(roomCode, expense, action, before);
+  }
+  if (!(await ensureMigrated())) return false;
   if (cloudReady && db) {
     try {
       await commitMonthChange(
@@ -1521,19 +1885,28 @@ async function saveExpense(expense, { action = null, before = null } = {}) {
         }
       } catch (verifyError) {
         console.error("Could not verify saved expense:", verifyError);
+        if (isNetworkError(verifyError)) {
+          roomSnapshotServerAvailable = false;
+          monthsSnapshotServerAvailable = false;
+          setCloudOnline(false);
+          return queueExpenseChange(roomCode, expense, action, before);
+        }
         showToast(t('toastExpenseVerifyFailed'), "⚠️");
         return false;
       }
       return true;
     } catch (err) {
+      if (isNetworkError(err)) {
+        roomSnapshotServerAvailable = false;
+        monthsSnapshotServerAvailable = false;
+        setCloudOnline(false);
+        return queueExpenseChange(roomCode, expense, action, before);
+      }
       reportSaveError(err);
       return false;
     }
   }
-  applyChangeToMonthMap(monthsCache, change);
-  pruneEmptyMonths(monthsCache);
-  rebuildCurrentRoom();
-  return true;
+  return false;
 }
 
 // Soft delete: the expense stays in the database, flagged as deleted (not counted, not shown)
@@ -1878,9 +2251,14 @@ async function loadRoomByCode(code, { withExpenses = true } = {}) {
 function subscribeToRoom(code) {
   if (unsubscribeRoom) { unsubscribeRoom(); unsubscribeRoom = null; }
   if (unsubscribeMonths) { unsubscribeMonths(); unsubscribeMonths = null; }
+  roomSnapshotServerAvailable = false;
+  monthsSnapshotServerAvailable = false;
+  setCloudOnline(false);
   if (!(cloudReady && db)) return;
 
-  unsubscribeRoom = onSnapshot(doc(db, 'splitmate_rooms', code), (snap) => {
+  unsubscribeRoom = onSnapshot(doc(db, 'splitmate_rooms', code), { includeMetadataChanges: true }, (snap) => {
+    roomSnapshotServerAvailable = !snap.metadata.fromCache;
+    setCloudOnline(roomSnapshotServerAvailable || monthsSnapshotServerAvailable);
     if (!snap.exists()) return;
     const { expenses: legacy, ...meta } = snap.data();
     roomMeta = meta;
@@ -1888,15 +2266,21 @@ function subscribeToRoom(code) {
     rebuildCurrentRoom();
   }, (err) => {
     console.warn("Realtime listener error (room):", err);
+    roomSnapshotServerAvailable = false;
+    setCloudOnline(monthsSnapshotServerAvailable);
   });
 
-  unsubscribeMonths = onSnapshot(collection(db, 'splitmate_rooms', code, 'months'), (snap) => {
+  unsubscribeMonths = onSnapshot(collection(db, 'splitmate_rooms', code, 'months'), { includeMetadataChanges: true }, (snap) => {
+    monthsSnapshotServerAvailable = !snap.metadata.fromCache;
+    setCloudOnline(roomSnapshotServerAvailable || monthsSnapshotServerAvailable);
     const fresh = {};
     snap.forEach(d => { fresh[d.id] = d.data().expenses || []; });
     monthsCache = fresh;
     rebuildCurrentRoom();
   }, (err) => {
     console.warn("Realtime listener error (months):", err);
+    monthsSnapshotServerAvailable = false;
+    setCloudOnline(roomSnapshotServerAvailable);
     showToast(t('toastCloudReadFailed'), "⚠️");
   });
 }
@@ -2578,12 +2962,13 @@ function openRoom(room) {
   roomMeta = { ...meta, managers: normalizeManagers(meta) };
   legacyExpenses = useLegacy ? (expenses || []) : null;
   monthsCache = useLegacy ? {} : groupByMonth([...(expenses || []), ...(deletedExpenses || [])]);
+  const visible = visibleMonthMap(roomMeta.code);
   expandedHistory.clear();
   Object.keys(historyCache).forEach(k => delete historyCache[k]);
   currentRoom = {
     ...roomMeta,
-    expenses: assembleExpenses(),
-    deletedExpenses: assembleExpenses(monthsCache, 'deleted'),
+    expenses: assembleExpenses(visible),
+    deletedExpenses: assembleExpenses(visible, 'deleted'),
     _legacy: useLegacy
   };
   saveRoomToLocalCache(currentRoom);
@@ -2614,6 +2999,7 @@ window.goHome = function() {
   document.getElementById('lobbyView').classList.remove('hidden');
   document.getElementById('headerRoomBadge').classList.add('hidden');
   document.getElementById('headerRoomBadge').classList.remove('inline-flex');
+  updatePendingSyncButton();
   renderRecentRooms();
 };
 
@@ -2984,6 +3370,7 @@ window.changeExpensePage = function(delta) {
 
 window.renderDashboard = function() {
   if (!currentRoom) return;
+  updatePendingSyncButton();
   (currentRoom.members || []).forEach(member => loadProfilePhoto(member));
   const curr = currentRoom.currency;
   const isSignedIn = Boolean(currentUser);
@@ -3767,7 +4154,9 @@ window.handleSaveExpense = async function(e) {
   }
   if (!saved) return;
   if (currentSplitMode === 'selected') savePreviousSplitSelection(selectedSplitMembers);
-  showToast(editId ? t('toastExpenseUpdated') : t('toastExpenseAdded'));
+  showToast(saved === 'queued'
+    ? t('toastChangesQueued')
+    : (editId ? t('toastExpenseUpdated') : t('toastExpenseAdded')));
   closeExpenseModal();
   renderDashboard();
 };
@@ -3940,6 +4329,10 @@ window.saveSettlementPayment = async function(event, requestedStatus = null) {
   if (!saved) return;
   closeSettlementModal();
   renderDashboard();
+  if (saved === 'queued') {
+    showToast(t('toastChangesQueued'));
+    return;
+  }
   if (status === 'pending') {
     showToast(t('settlementRequestSent'), "⏳");
   } else {
@@ -3968,8 +4361,9 @@ window.confirmPendingSettlement = async function(id) {
     updatedBy: currentUser.username,
     updatedAt: nowMs
   };
-  if (!(await saveExpense(confirmed, { action: 'edited', before: existing }))) return;
-  showToast(t('settlementConfirmed'), "🤝");
+  const saved = await saveExpense(confirmed, { action: 'edited', before: existing });
+  if (!saved) return;
+  showToast(saved === 'queued' ? t('toastChangesQueued') : t('settlementConfirmed'), "🤝");
   renderDashboard();
 };
 
@@ -3979,7 +4373,7 @@ window.deleteExpense = async function(id) {
   const deleted = await deleteExpenseFromRoom(id);
   if (!deleted) return;
   renderDashboard();
-  showToast(t('toastEntryDeleted'), "🗑️");
+  showToast(deleted === 'queued' ? t('toastChangesQueued') : t('toastEntryDeleted'), "🗑️");
 };
 
 // --- Boot App ---
