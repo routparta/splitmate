@@ -1697,12 +1697,12 @@ function showPendingConflict(change, serverExpense) {
   const localVersion = document.getElementById('mergeConflictLocalVersion');
   const cloudVersion = document.getElementById('mergeConflictCloudVersion');
   localVersion.innerHTML = renderConflictExpense(change.expense);
-  cloudVersion.innerHTML = renderConflictExpense(serverExpense);
+  cloudVersion.innerHTML = renderConflictExpense(serverExpense, true);
   document.getElementById('mergeConflictModal').classList.remove('hidden');
   updatePendingSyncButton();
 }
 
-function renderConflictExpense(expense) {
+function renderConflictExpense(expense, showCloudEditor = false) {
   if (!expense) {
     return `<p class="text-sm text-slate-500 dark:text-slate-400">${t('mergeConflictMissing')}</p>`;
   }
@@ -1715,12 +1715,26 @@ function renderConflictExpense(expense) {
     [t('categoryLabel'), getCategoryLabel(expense.category || '')],
     [t('splitMethodLabel'), expenseSplitsLabel(expense)]
   ];
-  return `<dl class="space-y-1.5">${rows.map(([label, value]) => `
+  const details = `<dl class="space-y-1.5">${rows.map(([label, value]) => `
     <div class="grid grid-cols-[auto_1fr] gap-3 text-xs">
       <dt class="text-slate-500 dark:text-slate-400">${escapeHtml(label)}</dt>
       <dd class="text-right font-medium break-words">${escapeHtml(value)}</dd>
     </div>
   `).join('')}</dl>`;
+  const updatedAt = tsMillis(expense.updatedAt);
+  const editor = updatedAt
+    ? expense.updatedBy
+    : (expense.createdBy || expense.addedBy);
+  const editedAt = updatedAt || tsMillis(expense.createdAt);
+  const attribution = showCloudEditor
+    ? `<div class="mt-3 pt-2 border-t border-indigo-200 dark:border-indigo-800 text-[11px] text-indigo-800 dark:text-indigo-200">
+        ${escapeHtml(t('mergeConflictLastChangedBy', {
+          user: editor || t('mergeConflictUnknownUser'),
+          time: editedAt ? formatTimestamp(editedAt) : t('mergeConflictUnknownTime')
+        }))}
+      </div>`
+    : '';
+  return `${details}${attribution}`;
 }
 
 window.resolvePendingConflict = async function(choice) {
@@ -1760,14 +1774,15 @@ window.resolvePendingConflict = async function(choice) {
   }
   rebuildCurrentRoom();
   showToast(t('mergeConflictKeptCloud'), "☁️");
+  await window.syncPendingChanges();
 };
 
 window.syncPendingChanges = async function() {
-  if (!currentRoom || pendingSyncInProgress || pendingConflict) return;
-  if (!requireSignedIn()) return;
+  if (!currentRoom || pendingSyncInProgress || pendingConflict) return false;
+  if (!requireSignedIn()) return false;
   if (!cloudReady || !db || !navigator.onLine) {
     setCloudOnline(false);
-    return;
+    return false;
   }
 
   const code = currentRoom.code;
@@ -1777,20 +1792,20 @@ window.syncPendingChanges = async function() {
     const roomSnap = await getDocFromServer(doc(db, 'splitmate_rooms', code));
     if (!roomSnap.exists()) {
       showToast(t('pendingRoomMissing'), "⚠️");
-      return;
+      return false;
     }
     roomSnapshotServerAvailable = true;
     setCloudOnline(true);
-    if (!(await ensureMigrated())) return;
+    if (!(await ensureMigrated())) return false;
 
     while (true) {
       const pending = readPendingChanges(code);
-      if (!pending) return;
+      if (!pending) return false;
       if (!pending.length) break;
       const change = pending[0];
       if (change.actorUid !== currentUser.uid) {
         showToast(t('syncDifferentAccount'), "🔒");
-        return;
+        return false;
       }
       const keys = [
         monthKeyFromDate(change.expense.date),
@@ -1813,14 +1828,15 @@ window.syncPendingChanges = async function() {
           });
           rebuildCurrentRoom();
           showPendingConflict(change, err.serverExpense);
-          return;
+          return false;
         }
         throw err;
       }
-      if (!removePendingChange(code, change.id)) return;
+      if (!removePendingChange(code, change.id)) return false;
       rebuildCurrentRoom();
     }
     showToast(t('pendingSyncComplete'));
+    return true;
   } catch (err) {
     console.error("Could not sync pending changes:", err);
     if (isNetworkError(err)) {
@@ -1831,6 +1847,7 @@ window.syncPendingChanges = async function() {
     } else {
       showToast(t('pendingSyncFailed'), "⚠️");
     }
+    return false;
   } finally {
     pendingSyncInProgress = false;
     updatePendingSyncButton();
@@ -1857,6 +1874,14 @@ async function saveExpense(expense, { action = null, before = null } = {}) {
   const change = { type: 'upsert', expense };
   const pending = readPendingChanges(roomCode);
   if (!pending) return false;
+  if (cloudReady && db && cloudOnline && pending.length > 0) {
+    const shouldSync = window.confirm(t('pendingChangesBeforeSave', { count: pending.length }));
+    if (!shouldSync) return queueExpenseChange(roomCode, expense, action, before);
+    const queued = queueExpenseChange(roomCode, expense, action, before);
+    if (queued !== 'queued') return false;
+    const synced = await window.syncPendingChanges();
+    return synced ? true : 'queued';
+  }
   if (!(cloudReady && db && cloudOnline && pending.length === 0)) {
     return queueExpenseChange(roomCode, expense, action, before);
   }

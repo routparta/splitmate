@@ -21,7 +21,7 @@ SplitMate je webová aplikace pro sdílení skupinových výdajů a jejich jedno
 - Zaznamenání částečné platby s vlastním popisem, částkou a měnou; částka je omezena aktuální výší navrženého dluhu.
 - Vyrovnání může dlužník odeslat k potvrzení věřiteli; věřitel může platbu potvrdit nebo vyrovnat dluh rovnou. Čekající platby se rezervují a sníží dostupný dluh do potvrzení.
 - Záznam historie změn jednotlivých výdajů a možnost zaznamenat provedenou platbu.
-- Při výpadku cloudu se změny výdajů a vyrovnání uloží do místní fronty. Po obnovení připojení je lze nahrát tlačítkem ve skupině; pokud se výdaj mezitím změnil, aplikace nabídne zachování místní nebo cloudové verze. Fronta je uložená pouze v daném prohlížeči a zařízení.
+- Při výpadku cloudu se změny výdajů a vyrovnání uloží do místní fronty. Po obnovení připojení je lze nahrát tlačítkem ve skupině; při dalším ukládání aplikace nabídne nejprve synchronizaci čekajících změn a potom odešle i novou změnu. Pokud se výdaj mezitím změnil, aplikace zobrazí autora poslední cloudové změny a nabídne zachování místní nebo cloudové verze. Fronta je uložená pouze v daném prohlížeči a zařízení.
 - Statistiky skupiny: výdaje podle kategorie, částky zaplacené jednotlivými členy a aktuální bilance.
 - V záhlaví skupiny se vedle hlavní měny zobrazuje celková útrata; kliknutím na ni se rozbalí částky v jednotlivých měnách.
 - Historie akcí celé skupiny na samostatné stránce a osobní historie člena.
@@ -63,7 +63,7 @@ SplitMate is a web app for sharing group expenses and settling balances. Groups 
 - Partial settlement payments with a custom description, amount, and currency, capped at the current suggested debt.
 - A debtor can submit a settlement for creditor confirmation; a creditor can confirm it or record it directly. Pending settlements reserve their amount until confirmed.
 - Per-expense change history and the ability to record a completed settlement payment.
-- If the cloud is unavailable, expense and settlement changes are kept in a local queue. Upload them with the group button after reconnecting; if an expense changed meanwhile, choose whether to keep the local or cloud version. The queue is stored only in that browser and on that device.
+- If the cloud is unavailable, expense and settlement changes are kept in a local queue. Upload them with the group button after reconnecting; when saving another change, the app offers to sync the queue first and then uploads the new change. If an expense changed meanwhile, the app shows who last changed the cloud version and lets you choose which version to keep. The queue is stored only in that browser and on that device.
 - Group statistics for spending by category, amounts paid by each member, and current balances.
 - The group header shows total spending beside the main currency; click it to see totals in each currency.
 - A dedicated group activity history page and a personal history for each member.
