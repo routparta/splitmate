@@ -404,6 +404,17 @@
         <div id="expensesFeed" class="space-y-2 sm:space-y-3">
           <!-- Expenses rendered here -->
         </div>
+        <div id="expensePagination" class="hidden mt-4 flex items-center justify-between gap-3 text-xs">
+          <span id="expensePaginationLabel" class="text-slate-500 dark:text-slate-400" aria-live="polite"></span>
+          <div class="flex items-center gap-2">
+            <button type="button" id="expensePreviousPage" onclick="changeExpensePage(-1)"
+              class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed dark:bg-slate-800 dark:hover:bg-slate-700 transition"
+              data-i18n="previousPageBtn">Previous</button>
+            <button type="button" id="expenseNextPage" onclick="changeExpensePage(1)"
+              class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed dark:bg-slate-800 dark:hover:bg-slate-700 transition"
+              data-i18n="nextPageBtn">Next</button>
+          </div>
+        </div>
       </div>
     </div>
   </main>
@@ -927,6 +938,9 @@
     const historyCache = {};            // expenseId -> { key, entries, error }
     const expandedHistory = new Set();  // expense ids whose history panel is open
     const historyLoading = new Set();
+    const expensesPerPage = 15;
+    let expensePage = 1;
+    let lastExpenseFilterKey = null;
 
     // --- Internationalization (EN / CS) ---
     const TRANSLATIONS = {
@@ -1072,6 +1086,9 @@
         expenseDateFrom: "From",
         expenseDateTo: "To",
         expenseDateInvalid: "Enter a positive number of days and a valid date range.",
+        expensePaginationCount: "{start}–{end} of {total}",
+        previousPageBtn: "Previous",
+        nextPageBtn: "Next",
         catAll: "All Categories",
         catFood: "Food & Drinks",
         catTransport: "Transport",
@@ -1373,6 +1390,9 @@
         expenseDateFrom: "Od",
         expenseDateTo: "Do",
         expenseDateInvalid: "Zadejte kladný počet dní a platný rozsah dat.",
+        expensePaginationCount: "{start}–{end} z {total}",
+        previousPageBtn: "Předchozí",
+        nextPageBtn: "Další",
         catAll: "Všechny kategorie",
         catFood: "Jídlo a pití",
         catTransport: "Doprava",
@@ -4450,6 +4470,11 @@
     };
 
     // --- Render Active Group Dashboard ---
+    window.changeExpensePage = function(delta) {
+      expensePage = Math.max(1, expensePage + Number(delta));
+      window.renderDashboard();
+    };
+
     window.renderDashboard = function() {
       if (!currentRoom) return;
       (currentRoom.members || []).forEach(member => loadProfilePhoto(member));
@@ -4649,9 +4674,25 @@
         if (query && !exp.title.toLowerCase().includes(query) && !exp.paidBy.toLowerCase().includes(query)) return false;
         return true;
       });
+      const filterKey = JSON.stringify([
+        currentRoom.code,
+        query,
+        catFilter,
+        document.getElementById('expenseDateMode').value,
+        document.getElementById('expenseRecentDays').value,
+        document.getElementById('expenseDateFrom').value,
+        document.getElementById('expenseDateTo').value
+      ]);
+      if (filterKey !== lastExpenseFilterKey) {
+        expensePage = 1;
+        lastExpenseFilterKey = filterKey;
+      }
+      const pageCount = Math.ceil(expenses.length / expensesPerPage);
+      expensePage = Math.min(expensePage, Math.max(1, pageCount));
 
       const feedEl = document.getElementById('expensesFeed');
       if (expenses.length === 0) {
+        document.getElementById('expensePagination').classList.add('hidden');
         feedEl.innerHTML = `
           <div class="text-center py-12 px-4 border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-2xl">
             <div class="text-3xl mb-2">🧾</div>
@@ -4662,7 +4703,19 @@
         return;
       }
 
-      feedEl.innerHTML = expenses.map(exp => {
+      const firstVisibleExpense = (expensePage - 1) * expensesPerPage;
+      const visibleExpenses = expenses.slice(firstVisibleExpense, firstVisibleExpense + expensesPerPage);
+      const pagination = document.getElementById('expensePagination');
+      pagination.classList.toggle('hidden', pageCount <= 1);
+      document.getElementById('expensePaginationLabel').textContent = t('expensePaginationCount', {
+        start: firstVisibleExpense + 1,
+        end: Math.min(firstVisibleExpense + expensesPerPage, expenses.length),
+        total: expenses.length
+      });
+      document.getElementById('expensePreviousPage').disabled = expensePage <= 1;
+      document.getElementById('expenseNextPage').disabled = expensePage >= pageCount;
+
+      feedEl.innerHTML = visibleExpenses.map(exp => {
         const isSettle = exp.isSettlement;
         const displayValues = expenseValuesForBalance(exp, currentRoom);
         const splitMembers = Object.keys(exp.splits || {});
