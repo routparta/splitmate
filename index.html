@@ -394,6 +394,17 @@
                   class="px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
               </label>
             </div>
+            <div id="expensePagination" class="hidden ml-auto flex shrink-0 items-center gap-3 text-xs">
+              <span id="expensePaginationLabel" class="text-slate-500 dark:text-slate-400 whitespace-nowrap" aria-live="polite"></span>
+              <div class="flex items-center gap-2">
+                <button type="button" id="expensePreviousPage" onclick="changeExpensePage(-1)"
+                  class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed dark:bg-slate-800 dark:hover:bg-slate-700 transition"
+                  data-i18n="previousPageBtn">Previous</button>
+                <button type="button" id="expenseNextPage" onclick="changeExpensePage(1)"
+                  class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed dark:bg-slate-800 dark:hover:bg-slate-700 transition"
+                  data-i18n="nextPageBtn">Next</button>
+              </div>
+            </div>
           </div>
           <div id="expenseDateFilterError" class="hidden text-[11px] text-rose-600 dark:text-rose-400" data-i18n="expenseDateInvalid">
             Enter a positive number of days and a valid date range.
@@ -403,17 +414,6 @@
 
         <div id="expensesFeed" class="space-y-2 sm:space-y-3">
           <!-- Expenses rendered here -->
-        </div>
-        <div id="expensePagination" class="hidden mt-4 flex items-center justify-between gap-3 text-xs">
-          <span id="expensePaginationLabel" class="text-slate-500 dark:text-slate-400" aria-live="polite"></span>
-          <div class="flex items-center gap-2">
-            <button type="button" id="expensePreviousPage" onclick="changeExpensePage(-1)"
-              class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed dark:bg-slate-800 dark:hover:bg-slate-700 transition"
-              data-i18n="previousPageBtn">Previous</button>
-            <button type="button" id="expenseNextPage" onclick="changeExpensePage(1)"
-              class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed dark:bg-slate-800 dark:hover:bg-slate-700 transition"
-              data-i18n="nextPageBtn">Next</button>
-          </div>
         </div>
       </div>
     </div>
