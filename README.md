@@ -24,7 +24,7 @@ SplitMate je webová aplikace pro sdílení skupinových výdajů a jejich jedno
 - Správci mohou deaktivovat člena s vyrovnaným zůstatkem. Jeho výdaje a historické bilance zůstávají zachované; při pozdějším přidání stejného jména lze člena znovu aktivovat.
 - Při výpadku cloudu se změny výdajů a vyrovnání uloží do místní fronty. Po obnovení připojení je lze nahrát tlačítkem ve skupině; při dalším ukládání aplikace nabídne nejprve synchronizaci čekajících změn a potom odešle i novou změnu. Pokud se výdaj mezitím změnil, aplikace zobrazí autora poslední cloudové změny a nabídne zachování místní nebo cloudové verze. Fronta je uložená pouze v daném prohlížeči a zařízení.
 - Statistiky skupiny: výdaje podle kategorie, částky zaplacené jednotlivými členy a aktuální bilance.
-- Skupinové i osobní statistiky obsahují graf výdajů podle kategorie a vývoj útraty za posledních 30 dní, 12 týdnů nebo 12 měsíců.
+- Skupinové i osobní statistiky obsahují koláčový graf výdajů podle kategorie a vývoj útraty za uživatelsky zvolené období.
 - V záhlaví skupiny se vedle hlavní měny zobrazuje celková útrata; kliknutím na ni se rozbalí částky v jednotlivých měnách.
 - Historie akcí celé skupiny na samostatné stránce a osobní historie člena.
 - Statistiky člena: zaplacené částky, jeho podíly na výdajích, počet souvisejících výdajů, bilance a kategorie.
@@ -69,7 +69,7 @@ SplitMate is a web app for sharing group expenses and settling balances. Groups 
 - Group managers can deactivate a member whose balance is settled. Their expenses and historical balances are preserved; adding the same name later can reactivate the existing member.
 - If the cloud is unavailable, expense and settlement changes are kept in a local queue. Upload them with the group button after reconnecting; when saving another change, the app offers to sync the queue first and then uploads the new change. If an expense changed meanwhile, the app shows who last changed the cloud version and lets you choose which version to keep. The queue is stored only in that browser and on that device.
 - Group statistics for spending by category, amounts paid by each member, and current balances.
-- Group and member statistics include category and spending-over-time charts for the last 30 days, 12 weeks, or 12 months.
+- Group and member statistics include a category pie chart and a spending-over-time chart for a user-selected date range.
 - The group header shows total spending beside the main currency; click it to see totals in each currency.
 - A dedicated group activity history page and a personal history for each member.
 - Member statistics for amounts paid, expense shares, related expense count, balance, and categories.

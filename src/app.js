@@ -1,4 +1,4 @@
-import { TRANSLATIONS } from './translations.js?v=20261129-1110';
+import { TRANSLATIONS } from './translations.js?v=20261129-1142';
 import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
 import {
   getAuth,
@@ -3492,59 +3492,67 @@ function localDateKey(date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
-function statsPeriodBuckets(period) {
+function statsPeriodBuckets(fromValue, toValue) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
+  const parsedFrom = /^\d{4}-\d{2}-\d{2}$/.test(fromValue || '')
+    ? new Date(`${fromValue}T00:00:00`)
+    : new Date(today.getFullYear(), today.getMonth(), today.getDate() - 29);
+  const parsedTo = /^\d{4}-\d{2}-\d{2}$/.test(toValue || '')
+    ? new Date(`${toValue}T00:00:00`)
+    : today;
+  const from = Number.isNaN(parsedFrom.getTime()) ? new Date(today.getFullYear(), today.getMonth(), today.getDate() - 29) : parsedFrom;
+  const to = Number.isNaN(parsedTo.getTime()) ? today : parsedTo;
+  if (from > to) return [];
+  const spanDays = Math.floor((to.getTime() - from.getTime()) / 86400000) + 1;
   const buckets = [];
-  if (period === '30d') {
-    for (let offset = 29; offset >= 0; offset--) {
-      const start = new Date(today);
-      start.setDate(start.getDate() - offset);
-      buckets.push({ key: localDateKey(start), start });
+  if (spanDays <= 62) {
+    for (let cursor = new Date(from); cursor <= to;) {
+      const start = new Date(cursor);
+      const end = new Date(cursor);
+      end.setDate(end.getDate() + 1);
+      buckets.push({ key: localDateKey(start), start, end });
+      cursor = end;
     }
-  } else if (period === '12m') {
-    const firstMonth = new Date(today.getFullYear(), today.getMonth() - 11, 1);
-    for (let offset = 0; offset < 12; offset++) {
-      const start = new Date(firstMonth.getFullYear(), firstMonth.getMonth() + offset, 1);
-      buckets.push({ key: `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}`, start });
+  } else if (spanDays <= 220) {
+    for (let cursor = new Date(from); cursor <= to;) {
+      const start = new Date(cursor);
+      const end = new Date(cursor);
+      end.setDate(end.getDate() + 7);
+      buckets.push({ key: localDateKey(start), start, end });
+      cursor = end;
     }
   } else {
-    const firstWeek = new Date(today);
-    firstWeek.setDate(firstWeek.getDate() - 83);
-    for (let offset = 0; offset < 12; offset++) {
-      const start = new Date(firstWeek);
-      start.setDate(start.getDate() + offset * 7);
-      buckets.push({ key: localDateKey(start), start });
+    let cursor = new Date(from.getFullYear(), from.getMonth(), 1);
+    while (cursor <= to) {
+      const start = new Date(cursor);
+      const end = new Date(start.getFullYear(), start.getMonth() + 1, 1);
+      buckets.push({ key: `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}`, start, end });
+      cursor = end;
     }
   }
   return buckets;
 }
 
-function statsBucketKey(date, period, buckets) {
+function statsBucketKey(date, buckets) {
   const dateKey = String(date || '').slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return null;
-  if (period === '30d') return buckets.some(bucket => bucket.key === dateKey) ? dateKey : null;
-  const parsedDate = new Date(`${dateKey}T00:00:00`);
-  if (Number.isNaN(parsedDate.getTime())) return null;
-  if (period === '12m') {
-    const key = `${parsedDate.getFullYear()}-${String(parsedDate.getMonth() + 1).padStart(2, '0')}`;
-    return buckets.some(bucket => bucket.key === key) ? key : null;
+  for (const bucket of buckets) {
+    const startKey = localDateKey(bucket.start);
+    const endKey = localDateKey(bucket.end);
+    if (dateKey >= startKey && dateKey < endKey) return bucket.key;
   }
-  const firstWeek = buckets[0].start;
-  const parsedDay = Date.UTC(parsedDate.getFullYear(), parsedDate.getMonth(), parsedDate.getDate());
-  const firstDay = Date.UTC(firstWeek.getFullYear(), firstWeek.getMonth(), firstWeek.getDate());
-  const weekIndex = Math.floor((parsedDay - firstDay) / (7 * 86400000));
-  return weekIndex >= 0 && weekIndex < buckets.length ? buckets[weekIndex].key : null;
+  return null;
 }
 
-function statsBucketLabel(bucket, period) {
-  const options = period === '12m'
-    ? { month: 'short' }
-    : { month: 'short', day: 'numeric' };
+function statsBucketLabel(bucket) {
+  const options = bucket.end
+    ? { month: 'short', day: 'numeric' }
+    : { month: 'short' };
   return new Intl.DateTimeFormat(currentLang === 'cs' ? 'cs-CZ' : 'en-US', options).format(bucket.start);
 }
 
-function renderStatsTrendChart(series, currency, period) {
+function renderStatsTrendChart(series, currency) {
   const values = series.map(bucket => bucket.amount);
   const maxAmount = Math.max(...values, 0);
   if (maxAmount <= 0) return `<div class="text-sm text-slate-400 py-8 text-center">${t('statsNoChartData')}</div>`;
@@ -3573,9 +3581,9 @@ function renderStatsTrendChart(series, currency, period) {
   const tickIndexes = Array.from(new Set([0, Math.round((values.length - 1) / 4), Math.round((values.length - 1) / 2), Math.round(3 * (values.length - 1) / 4), values.length - 1]));
   const ticks = tickIndexes.map(index => {
     const x = left + index * chartWidth / Math.max(1, values.length - 1);
-    return `<text x="${x}" y="${height - 7}" text-anchor="${index === 0 ? 'start' : index === values.length - 1 ? 'end' : 'middle'}" fill="currentColor" fill-opacity="0.55" font-size="10">${escapeHtml(statsBucketLabel(series[index], period))}</text>`;
+    return `<text x="${x}" y="${height - 7}" text-anchor="${index === 0 ? 'start' : index === values.length - 1 ? 'end' : 'middle'}" fill="currentColor" fill-opacity="0.55" font-size="10">${escapeHtml(statsBucketLabel(series[index]))}</text>`;
   }).join('');
-  const dots = points.map((point, index) => `<circle cx="${point.x}" cy="${point.y}" r="${values.length > 15 ? 2 : 3}" fill="#6366f1"><title>${escapeHtml(statsBucketLabel(series[index], period))}: ${escapeHtml(formatMoney(values[index], currency))}</title></circle>`).join('');
+  const dots = points.map((point, index) => `<circle cx="${point.x}" cy="${point.y}" r="${values.length > 15 ? 2 : 3}" fill="#6366f1"><title>${escapeHtml(statsBucketLabel(series[index]))}: ${escapeHtml(formatMoney(values[index], currency))}</title></circle>`).join('');
   return `<svg class="w-full h-44 text-slate-500 dark:text-slate-400" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" role="img" aria-label="${escapeHtml(t('statsTrendTitle'))}">
     ${labels}
     <polygon points="${area}" fill="#6366f1" fill-opacity="0.10"></polygon>
@@ -3584,16 +3592,48 @@ function renderStatsTrendChart(series, currency, period) {
   </svg>`;
 }
 
-function renderStatsChartBody(expenses, member, period, currency) {
-  const buckets = statsPeriodBuckets(period);
-  const startKey = localDateKey(buckets[0].start);
-  const todayKey = localDateKey(new Date());
+function renderStatsPieChart(categories, currency) {
+  const total = categories.reduce((sum, [, amount]) => sum + amount, 0);
+  if (total <= 0) return `<div class="text-sm text-slate-400 py-8 text-center">${t('statsNoChartData')}</div>`;
+  const colors = ['#6366f1', '#8b5cf6', '#0ea5e9', '#10b981', '#f59e0b', '#f43f5e', '#06b6d4', '#84cc16'];
+  let cumulative = 0;
+  const stops = categories.map(([, amount], index) => {
+    const start = cumulative / total * 100;
+    cumulative += amount;
+    const end = cumulative / total * 100;
+    return `${colors[index % colors.length]} ${start}% ${end}%`;
+  }).join(', ');
+  return `
+    <div class="flex flex-col sm:flex-row items-center gap-5">
+      <div class="relative shrink-0 w-36 h-36 rounded-full shadow-sm" role="img"
+        aria-label="${escapeHtml(t('statsCategoryChartTitle'))}"
+        style="background:conic-gradient(${stops})">
+        <div class="absolute inset-[24%] rounded-full bg-slate-50 dark:bg-slate-800/50"></div>
+      </div>
+      <div class="w-full space-y-2">
+        ${categories.map(([category, amount], index) => `
+          <div class="flex items-center justify-between gap-3 text-xs">
+            <span class="flex items-center gap-2 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${colors[index % colors.length]}"></span>
+              <span class="truncate">${escapeHtml(getCategoryLabel(category))}</span>
+            </span>
+            <span class="font-semibold shrink-0">${escapeHtml(formatMoney(amount, currency))}</span>
+          </div>
+        `).join('')}
+      </div>
+    </div>`;
+}
+
+function renderStatsChartBody(expenses, member, fromValue, toValue, currency) {
+  const buckets = statsPeriodBuckets(fromValue, toValue);
+  const startKey = buckets.length ? localDateKey(buckets[0].start) : fromValue;
+  const toKey = toValue || localDateKey(new Date());
   const seriesByKey = new Map(buckets.map(bucket => [bucket.key, { ...bucket, amount: 0 }]));
   const categoryTotals = new Map();
   expenses.forEach(expense => {
     const dateKey = String(expense.date || '').slice(0, 10);
-    if (dateKey < startKey || dateKey > todayKey) return;
-    const bucketKey = statsBucketKey(dateKey, period, buckets);
+    if (dateKey < startKey || dateKey > toKey) return;
+    const bucketKey = statsBucketKey(dateKey, buckets);
     if (!bucketKey) return;
     const values = expenseValuesForBalance(expense, currentRoom);
     const amount = member ? Number(values.splits[member] || 0) : values.amount;
@@ -3604,8 +3644,6 @@ function renderStatsChartBody(expenses, member, period, currency) {
     categoryTotals.set(category, (categoryTotals.get(category) || 0) + amount);
   });
   const series = buckets.map(bucket => seriesByKey.get(bucket.key));
-  const maxCategory = Math.max(...categoryTotals.values(), 0);
-  const colors = ['bg-indigo-500', 'bg-violet-500', 'bg-sky-500', 'bg-emerald-500', 'bg-amber-500', 'bg-rose-500', 'bg-cyan-500'];
   const categories = [...categoryTotals.entries()].sort((a, b) => b[1] - a[1]);
   return `
     <div class="grid gap-4">
@@ -3614,24 +3652,13 @@ function renderStatsChartBody(expenses, member, period, currency) {
           <h4 class="text-sm font-bold">${t('statsTrendTitle')}</h4>
           <span class="text-[11px] text-slate-400">${escapeHtml(currency)}</span>
         </div>
-        ${renderStatsTrendChart(series, currency, period)}
+        ${renderStatsTrendChart(series, currency)}
       </section>
       <section class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/70">
         <div class="flex items-center justify-between gap-2 mb-3">
           <h4 class="text-sm font-bold">${t('statsCategoryChartTitle')}</h4>
-          <span class="text-[11px] text-slate-400">${escapeHtml(currency)}</span>
         </div>
-        ${categories.length ? `<div class="space-y-3">${categories.map(([category, amount], index) => `
-          <div>
-            <div class="flex justify-between gap-3 text-xs mb-1">
-              <span class="truncate">${escapeHtml(getCategoryLabel(category))}</span>
-              <span class="font-semibold shrink-0">${escapeHtml(formatMoney(amount, currency))}</span>
-            </div>
-            <div class="h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
-              <div class="h-full rounded-full ${colors[index % colors.length]}" style="width:${Math.max(3, amount / maxCategory * 100)}%"></div>
-            </div>
-          </div>
-        `).join('')}</div>` : `<div class="text-sm text-slate-400 py-8 text-center">${t('statsNoChartData')}</div>`}
+        ${renderStatsPieChart(categories, currency)}
       </section>
     </div>`;
 }
@@ -3645,7 +3672,10 @@ function renderStatsChartsSection(expenses, member = null) {
         <span>${t('statsCurrencyLabel')}</span>
         <select id="statsCurrencyFilter" onchange="window.refreshStatsCharts()" class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100">${currencies.map(currency => `<option value="${escapeHtml(currency)}"${currency === selectedCurrency ? ' selected' : ''}>${escapeHtml(currency)}</option>`).join('')}</select>
       </label>`
-    : `<span class="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-900 text-xs font-semibold text-slate-500 dark:text-slate-400">${escapeHtml(selectedCurrency)}</span>`;
+    : '';
+  const dateKeys = expenses.map(expense => String(expense.date || '').slice(0, 10)).filter(date => /^\d{4}-\d{2}-\d{2}$/.test(date)).sort();
+  const defaultFrom = dateKeys[0] || localDateKey(new Date());
+  const defaultTo = dateKeys[dateKeys.length - 1] || localDateKey(new Date());
   return `
     <section class="space-y-3">
       <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
@@ -3653,25 +3683,32 @@ function renderStatsChartsSection(expenses, member = null) {
           <h3 class="text-base font-bold">${t('statsChartsTitle')}</h3>
           <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${member ? t('statsMemberChartHelp') : t('statsChartsHelp')}</p>
         </div>
-        <div class="flex items-center gap-2">
-          <label class="inline-flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-            <span>${t('statsPeriodLabel')}</span>
-            <select id="statsPeriodFilter" onchange="window.refreshStatsCharts()" class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100">
-              <option value="30d">${t('statsLast30Days')}</option>
-              <option value="12w" selected>${t('statsLast12Weeks')}</option>
-              <option value="12m">${t('statsLast12Months')}</option>
-            </select>
+        <div class="flex flex-wrap items-end gap-2">
+          <label class="text-xs text-slate-500 dark:text-slate-400">
+            <span class="block mb-1">${t('statsDateFrom')}</span>
+            <input type="date" id="statsDateFrom" value="${escapeHtml(defaultFrom)}" onchange="window.refreshStatsCharts()"
+              class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-xs" />
+          </label>
+          <label class="text-xs text-slate-500 dark:text-slate-400">
+            <span class="block mb-1">${t('statsDateTo')}</span>
+            <input type="date" id="statsDateTo" value="${escapeHtml(defaultTo)}" onchange="window.refreshStatsCharts()"
+              class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-xs" />
           </label>
           ${currencyControl}
         </div>
       </div>
-      <div id="statsChartsBody">${renderStatsChartBody(expenses, member, '12w', selectedCurrency)}</div>
+      <div id="statsChartsBody">${renderStatsChartBody(expenses, member, defaultFrom, defaultTo, selectedCurrency)}</div>
     </section>`;
 }
 
 window.refreshStatsCharts = function() {
   if (!currentRoom) return;
-  const period = document.getElementById('statsPeriodFilter')?.value || '12w';
+  const fromValue = document.getElementById('statsDateFrom')?.value || '';
+  const toValue = document.getElementById('statsDateTo')?.value || '';
+  if (fromValue && toValue && fromValue > toValue) {
+    document.getElementById('statsChartsBody').innerHTML = `<div class="text-sm text-rose-500 py-8 text-center">${t('statsDateRangeInvalid')}</div>`;
+    return;
+  }
   const activeExpenses = (currentRoom.expenses || []).filter(expense => !expense.deleted && !expense.isSettlement);
   const chartExpenses = statsChartMember
     ? activeExpenses.filter(expense => expenseInvolvesMember(expense, statsChartMember))
@@ -3681,13 +3718,13 @@ window.refreshStatsCharts = function() {
     ? document.getElementById('statsCurrencyFilter').value
     : (currencies.includes(currentRoom.currency) ? currentRoom.currency : currencies[0] || currentRoom.currency);
   const body = document.getElementById('statsChartsBody');
-  if (body) body.innerHTML = renderStatsChartBody(chartExpenses, statsChartMember, period, selectedCurrency);
+  if (body) body.innerHTML = renderStatsChartBody(chartExpenses, statsChartMember, fromValue, toValue, selectedCurrency);
 };
 
 window.openGroupStats = function() {
   if (!currentRoom) return;
   const activeExpenses = (currentRoom.expenses || []).filter(exp => !exp.deleted && !exp.isSettlement);
-  const { balancesByCurrency, totalSpendByCurrency, regularExpenseCount } = computeBalancesAndDebts(currentRoom);
+  const { totalSpendByCurrency, regularExpenseCount } = computeBalancesAndDebts(currentRoom);
   document.getElementById('groupStatsTitle').textContent = t('groupStatsTitle');
   const memberPayments = {};
   activeExpenses.forEach(exp => {
@@ -3697,10 +3734,6 @@ window.openGroupStats = function() {
     memberAmounts[values.currency] = (memberAmounts[values.currency] || 0) + amount;
   });
 
-  const dates = activeExpenses.map(exp => exp.date).filter(Boolean).sort();
-  const dateRange = dates.length
-    ? `${formatDisplayDate(dates[0])} – ${formatDisplayDate(dates[dates.length - 1])}`
-    : t('statsNoDateRange');
   const payments = membersAlphabetically(currentRoom)
     .map(member => [member, memberPayments[member] || {}]);
 
@@ -3717,10 +3750,6 @@ window.openGroupStats = function() {
     </div>
     ${renderStatsChartsSection(activeExpenses)}
     <div>
-      <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">${t('statsDateRange')}</div>
-      <div class="text-sm">${escapeHtml(dateRange)}</div>
-    </div>
-    <div>
       <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">${t('statsMemberPayments')}</div>
       <div class="space-y-2">${payments.map(([member, amount]) => `
         <div class="flex justify-between gap-3 text-sm">
@@ -3728,22 +3757,6 @@ window.openGroupStats = function() {
           <span class="font-semibold">${escapeHtml(formatCurrencyAmounts(amount) || formatMoney(0, currentRoom.currency))}</span>
         </div>
       `).join('')}</div>
-    </div>
-    <div>
-      <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">${t('balancesByCurrencyLabel')}</div>
-      <div class="space-y-2">${membersAlphabetically(currentRoom).map(member => {
-        const memberBalances = Object.entries(balancesByCurrency).flatMap(([currency, balances]) => {
-          const balance = Math.round((balances[member] || 0) * 100) / 100;
-          if (Math.abs(balance) <= 0.009) return [];
-          const label = balance > 0
-            ? `${t('getsBackLabel')} ${formatMoney(balance, currency)}`
-            : `${t('owesLabel')} ${formatMoney(Math.abs(balance), currency)}`;
-          return [label];
-        });
-        return `<div class="flex justify-between gap-3 text-sm">
-          <span>${escapeHtml(member)}</span><span class="font-semibold text-right">${memberBalances.length ? memberBalances.join(' · ') : t('settledLabel')}</span>
-        </div>`;
-      }).join('')}</div>
     </div>
   `;
   document.getElementById('groupStatsModal').classList.remove('hidden');
@@ -4025,8 +4038,10 @@ window.renderDashboard = function() {
             ${profileAvatarHtml(s.from, 'w-7 h-7 shrink-0')}
             <span title="${escapeHtml(s.from)}" class="min-w-0 flex-1 truncate font-bold text-slate-900 dark:text-white">${escapeHtml(s.from)}</span>
             <span class="shrink-0 text-slate-400">${t('paysLabel')}</span>
-            ${profileAvatarHtml(s.to, 'w-7 h-7 shrink-0')}
-            <span title="${escapeHtml(s.to)}" class="min-w-0 flex-1 truncate font-bold text-slate-900 dark:text-white">${escapeHtml(s.to)}</span>
+            <span class="ml-auto min-w-0 max-w-[45%] flex items-center justify-end gap-1">
+              <span title="${escapeHtml(s.to)}" class="min-w-0 truncate font-bold text-slate-900 dark:text-white">${escapeHtml(s.to)}</span>
+              ${profileAvatarHtml(s.to, 'w-7 h-7 shrink-0')}
+            </span>
           </div>
           <div class="flex items-center justify-between gap-2">
             <div class="text-xs font-extrabold text-indigo-600 dark:text-indigo-400">${formatMoney(s.amount, s.currency)}</div>
