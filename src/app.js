@@ -2162,14 +2162,36 @@ function renderHistoryPageChanges(changes) {
     </div>`).join('');
 }
 
+function renderHistoryExpenseSnapshot(expense) {
+  if (!expense) return '';
+  const roomCurrency = currentRoom?.currency || expense.originalCurrency || '';
+  const details = [];
+  if (expense.amount !== undefined || expense.originalAmount !== undefined) {
+    details.push([t('amountLabel'), expenseAmountLabel(expense, roomCurrency)]);
+  }
+  if (expense.paidBy) details.push([t('paidByLabel'), expense.paidBy]);
+  if (expense.date) details.push([t('dateLabel'), formatExpenseDate(expense.date)]);
+  if (expense.category) details.push([t('categoryLabel'), getCategoryLabel(expense.category)]);
+  const splits = expenseSplitsLabel(expense);
+  if (splits) details.push([t('histField_splits'), splits]);
+  if (!details.length) return '';
+  return `<div class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 mt-2 text-xs">
+    ${details.map(([label, value]) => `
+      <span class="text-slate-400">${escapeHtml(label)}</span>
+      <span class="text-slate-700 dark:text-slate-300">${escapeHtml(value)}</span>
+    `).join('')}
+  </div>`;
+}
+
 function renderRelatedExpenseHistory(events) {
   const labels = { created: 'histCreated', edited: 'histEdited', deleted: 'histDeleted' };
-  return events.map(({ entry }) => `
+  return events.map(({ entry, expense }) => `
     <div class="p-3 rounded-lg bg-white/70 dark:bg-slate-900/50 border border-slate-200/70 dark:border-slate-700/70">
       <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
         <span><strong>${escapeHtml(entry.actor || '—')}</strong> ${t(labels[entry.action] || 'histEdited')}</span>
         <span>${escapeHtml(formatTimestamp(tsMillis(entry.at)))}</span>
       </div>
+      ${renderHistoryExpenseSnapshot(entry.snapshot || expense)}
       ${renderHistoryPageChanges(entry.changes)}
     </div>`).join('');
 }
