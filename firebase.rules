@@ -62,9 +62,6 @@ service cloud.firestore {
       allow update: if isRegistered() && (
         isAdmin()
         || isRoomManager(resource.data)
-        // any approved user may add friends
-        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'updatedAt'])
-            && request.resource.data.members.hasAll(resource.data.members))
         // one-time conversion of an old group to monthly documents
         || ('expenses' in resource.data
             && !('expenses' in request.resource.data)

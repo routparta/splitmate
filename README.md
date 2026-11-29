@@ -21,6 +21,7 @@ SplitMate je webová aplikace pro sdílení skupinových výdajů a jejich jedno
 - Zaznamenání částečné platby s vlastním popisem, částkou a měnou; částka je omezena aktuální výší navrženého dluhu.
 - Vyrovnání může dlužník odeslat k potvrzení věřiteli; věřitel může platbu potvrdit nebo vyrovnat dluh rovnou. Čekající platby se rezervují a sníží dostupný dluh do potvrzení.
 - Záznam historie změn jednotlivých výdajů a možnost zaznamenat provedenou platbu.
+- Správci mohou deaktivovat člena s vyrovnaným zůstatkem. Jeho výdaje a historické bilance zůstávají zachované; při pozdějším přidání stejného jména lze člena znovu aktivovat.
 - Při výpadku cloudu se změny výdajů a vyrovnání uloží do místní fronty. Po obnovení připojení je lze nahrát tlačítkem ve skupině; při dalším ukládání aplikace nabídne nejprve synchronizaci čekajících změn a potom odešle i novou změnu. Pokud se výdaj mezitím změnil, aplikace zobrazí autora poslední cloudové změny a nabídne zachování místní nebo cloudové verze. Fronta je uložená pouze v daném prohlížeči a zařízení.
 - Statistiky skupiny: výdaje podle kategorie, částky zaplacené jednotlivými členy a aktuální bilance.
 - V záhlaví skupiny se vedle hlavní měny zobrazuje celková útrata; kliknutím na ni se rozbalí částky v jednotlivých měnách.
@@ -36,7 +37,7 @@ SplitMate je webová aplikace pro sdílení skupinových výdajů a jejich jedno
 
 1. Přihlaste se uživatelským jménem a heslem SplitMate. K uživatelskému jménu se automaticky doplní `@splitmate.com`; případně můžete zadat celou e-mailovou adresu. Pokud účet nemáte, obraťte se na správce aplikace.
 2. Vytvořte skupinu, zadejte její název, měnu a alespoň dva členy.
-3. Sdílejte odkaz na skupinu. Ostatní si ji mohou prohlížet; přidávání a úpravy vyžadují přihlášení.
+3. Sdílejte odkaz na skupinu. Ostatní si ji mohou prohlížet; přidávání a úpravy výdajů vyžadují přihlášení. Členy skupiny mohou přidávat a deaktivovat pouze správci.
 4. Při vytváření skupiny zvolte, zda se výdaje mají přepočítávat na hlavní měnu, nebo zda se mají dluhy vést v každé měně zvlášť. Nastavení může později změnit správce skupiny v **Správě skupiny**.
 5. Přes **Přidat výdaj** zadejte popis, částku, plátce a způsob rozdělení.
 6. V přehledu **Kdo komu dluží** najdete navržené platby. Tlačítkem **Vyrovnat** otevřete formulář, kde zvolíte popis, částku a měnu platby; lze zaznamenat i částečné vyrovnání.
@@ -63,6 +64,7 @@ SplitMate is a web app for sharing group expenses and settling balances. Groups 
 - Partial settlement payments with a custom description, amount, and currency, capped at the current suggested debt.
 - A debtor can submit a settlement for creditor confirmation; a creditor can confirm it or record it directly. Pending settlements reserve their amount until confirmed.
 - Per-expense change history and the ability to record a completed settlement payment.
+- Group managers can deactivate a member whose balance is settled. Their expenses and historical balances are preserved; adding the same name later can reactivate the existing member.
 - If the cloud is unavailable, expense and settlement changes are kept in a local queue. Upload them with the group button after reconnecting; when saving another change, the app offers to sync the queue first and then uploads the new change. If an expense changed meanwhile, the app shows who last changed the cloud version and lets you choose which version to keep. The queue is stored only in that browser and on that device.
 - Group statistics for spending by category, amounts paid by each member, and current balances.
 - The group header shows total spending beside the main currency; click it to see totals in each currency.
@@ -78,7 +80,7 @@ SplitMate is a web app for sharing group expenses and settling balances. Groups 
 
 1. Sign in with your SplitMate username and password. The app automatically appends `@splitmate.com`; you can also enter the full email address. Contact the app administrator if you need an account.
 2. Create a group with a name, currency, and at least two members.
-3. Share the group link. Other people can view the group; signing in is required to add or edit expenses.
+3. Share the group link. Other people can view the group; signing in is required to add or edit expenses. Only group managers can add or deactivate members.
 4. When creating the group, choose whether to convert expenses to its main currency or track debts separately by currency. A group manager can change this later in **Manage Group**.
 5. Select **Add Expense** to enter a description, amount, payer, and split.
 6. Check **Who Owes Whom** for suggested transfers. **Settle Up** opens a form to choose a description, amount, and currency; partial payments are supported.

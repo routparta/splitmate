@@ -250,6 +250,34 @@ function membersAlphabetically(room) {
   );
 }
 
+function normalizeInactiveMembers(room) {
+  const active = new Set((room.members || []).map(member => String(member).trim().toLowerCase()));
+  const inactive = new Map();
+  (Array.isArray(room.inactiveMembers) ? room.inactiveMembers : []).forEach(member => {
+    if (typeof member !== 'string' || !member.trim()) return;
+    const name = member.trim();
+    const key = name.toLowerCase();
+    if (!active.has(key) && !inactive.has(key)) inactive.set(key, name);
+  });
+  return Array.from(inactive.values());
+}
+
+function allRoomMembers(room) {
+  return Array.from(new Set([
+    ...(room.members || []),
+    ...normalizeInactiveMembers(room)
+  ]));
+}
+
+function memberHasPendingSettlement(member, expenses) {
+  const key = String(member).toLowerCase();
+  return (expenses || []).some(expense => {
+    if (!expense.isSettlement || expense.settlementStatus !== 'pending') return false;
+    return String(expense.paidBy || '').toLowerCase() === key
+      || Object.keys(expense.splits || {}).some(name => name.toLowerCase() === key);
+  });
+}
+
 function isSiteAdmin(user = currentUser) {
   return Boolean(user && user.isAdmin);
 }
@@ -1332,6 +1360,7 @@ function rebuildCurrentRoom() {
   currentRoom = {
     ...roomMeta,
     managers: normalizeManagers(roomMeta),
+    inactiveMembers: normalizeInactiveMembers(roomMeta),
     expenses: assembleExpenses(visible),
     deletedExpenses: assembleExpenses(visible, 'deleted'),
     _legacy: Boolean(legacyExpenses)
@@ -1400,6 +1429,7 @@ async function persistRoomMeta(roomData) {
     ...meta,
     createdBy: meta.createdBy || null,
     managers: normalizeManagers(meta),
+    inactiveMembers: normalizeInactiveMembers(meta),
     currencyMode: meta.currencyMode === 'separate' ? 'separate' : 'base',
     schemaVersion: 2
   };
@@ -1445,6 +1475,7 @@ async function replaceRoomFromBackup(room, historyEntries = []) {
     writes.push(batch => batch.set(roomRef, {
       ...meta,
       managers: normalizeManagers(meta),
+      inactiveMembers: normalizeInactiveMembers(meta),
       schemaVersion: 2,
       updatedAt: serverTimestamp()
     }));
@@ -1479,17 +1510,19 @@ async function replaceRoomFromBackup(room, historyEntries = []) {
 // Small meta changes (members / managers). cloudPatch may use arrayUnion/arrayRemove.
 async function updateRoomMeta(cloudPatch, mutateMeta) {
   if (!currentRoom || !roomMeta) return false;
-  if (cloudReady && db) {
-    try {
-      await updateDoc(doc(db, 'splitmate_rooms', currentRoom.code), {
-        ...cloudPatch,
-        updatedAt: serverTimestamp()
-      });
-    } catch (err) {
-      console.error("Cloud update failed:", err);
-      showToast(t('toastCloudSaveFailed'), "⚠️");
-      return false;
-    }
+  if (!cloudReady || !db || !cloudOnline) {
+    showToast(t('memberManagementCloudRequired'), "⚠️");
+    return false;
+  }
+  try {
+    await updateDoc(doc(db, 'splitmate_rooms', currentRoom.code), {
+      ...cloudPatch,
+      updatedAt: serverTimestamp()
+    });
+  } catch (err) {
+    console.error("Cloud update failed:", err);
+    showToast(t('toastCloudSaveFailed'), "⚠️");
+    return false;
   }
   mutateMeta(roomMeta);
   rebuildCurrentRoom();
@@ -2257,7 +2290,14 @@ async function loadRoomByCode(code, { withExpenses = true } = {}) {
           expenses = assembleExpenses(map);
           deletedExpenses = assembleExpenses(map, 'deleted');
         }
-        return { ...meta, managers: normalizeManagers(meta), expenses, deletedExpenses, _legacy: Boolean(legacy) };
+        return {
+          ...meta,
+          managers: normalizeManagers(meta),
+          inactiveMembers: normalizeInactiveMembers(meta),
+          expenses,
+          deletedExpenses,
+          _legacy: Boolean(legacy)
+        };
       }
       // Cloud reachable but group doesn't exist (e.g. DB was wiped): forget stale cache
       removeRoomFromLocalCache(cleanCode);
@@ -2270,7 +2310,12 @@ async function loadRoomByCode(code, { withExpenses = true } = {}) {
   const cached = localStorage.getItem(`splitmate_room_${cleanCode}`);
   if (!cached) return null;
   const parsed = JSON.parse(cached);
-  return { ...parsed, managers: normalizeManagers(parsed), expenses: parsed.expenses || [] };
+  return {
+    ...parsed,
+    managers: normalizeManagers(parsed),
+    inactiveMembers: normalizeInactiveMembers(parsed),
+    expenses: parsed.expenses || []
+  };
 }
 
 function subscribeToRoom(code) {
@@ -2415,6 +2460,7 @@ window.exportGroupBackup = async function() {
         createdBy: room.createdBy || null,
         managers: normalizeManagers(room),
         members: room.members || [],
+        inactiveMembers: normalizeInactiveMembers(room),
         expenses: room.expenses || [],
         deletedExpenses: room.deletedExpenses || []
       },
@@ -2734,8 +2780,12 @@ async function parseZipBackup(file) {
     return { expenseId: item.expenseId, entries };
   });
 
-  if (typeof group.name !== 'string' || !Array.isArray(group.members) || group.members.length < 2
+  if (typeof group.name !== 'string' || !Array.isArray(group.members) || group.members.length < 1
     || group.members.some(member => typeof member !== 'string' || !member.trim())
+    || (group.inactiveMembers !== undefined && (!Array.isArray(group.inactiveMembers)
+      || group.inactiveMembers.some(member => typeof member !== 'string' || !member.trim())))
+    || new Set([...group.members, ...(group.inactiveMembers || [])]
+      .map(member => member.trim().toLowerCase())).size < 2
     || !Array.isArray(group.expenses) || !Array.isArray(group.deletedExpenses)) {
     throw new Error('Invalid group data in ZIP backup.');
   }
@@ -2785,7 +2835,13 @@ window.handleImportFile = async function(event) {
     }
     const groupData = parsed && parsed.group ? parsed.group : parsed;
 
-    if (!groupData || typeof groupData.name !== 'string' || !Array.isArray(groupData.members) || groupData.members.length < 2) {
+    if (!groupData || typeof groupData.name !== 'string' || !Array.isArray(groupData.members)
+      || groupData.members.length < 1
+      || groupData.members.some(member => typeof member !== 'string' || !member.trim())
+      || (groupData.inactiveMembers !== undefined && (!Array.isArray(groupData.inactiveMembers)
+        || groupData.inactiveMembers.some(member => typeof member !== 'string' || !member.trim())))
+      || new Set([...groupData.members, ...(groupData.inactiveMembers || [])]
+        .map(member => member.trim().toLowerCase())).size < 2) {
       showToast(t('toastInvalidBackup'), "⚠️");
       return;
     }
@@ -2924,6 +2980,7 @@ window.handleCreateGroup = async function(e) {
     createdBy: creatorUsername,
     managers: [creatorUsername],
     members: [...draftMembers],
+    inactiveMembers: [],
     expenses: []
   };
 
@@ -2984,7 +3041,11 @@ function openRoom(room) {
   selectedMember = null;
   const { expenses, deletedExpenses, _legacy, ...meta } = room;
   const useLegacy = Boolean(_legacy) && cloudReady && db;
-  roomMeta = { ...meta, managers: normalizeManagers(meta) };
+  roomMeta = {
+    ...meta,
+    managers: normalizeManagers(meta),
+    inactiveMembers: normalizeInactiveMembers(meta)
+  };
   legacyExpenses = useLegacy ? (expenses || []) : null;
   monthsCache = useLegacy ? {} : groupByMonth([...(expenses || []), ...(deletedExpenses || [])]);
   const visible = visibleMonthMap(roomMeta.code);
@@ -3042,6 +3103,14 @@ window.copyShareLink = function() {
 // --- Add Member to Active Room ---
 window.openAddMemberModal = function() {
   if (!requireSignedIn()) return;
+  if (!isGroupManager(currentRoom)) {
+    showToast(t('memberManagementManagerOnly'), "🔒");
+    return;
+  }
+  if (!cloudReady || !db || !cloudOnline) {
+    showToast(t('memberManagementCloudRequired'), "⚠️");
+    return;
+  }
   document.getElementById('newGroupMemberName').value = '';
   document.getElementById('addMemberModal').classList.remove('hidden');
 };
@@ -3051,20 +3120,119 @@ window.closeAddMemberModal = function() {
 window.handleAddMemberToGroup = async function(e) {
   e.preventDefault();
   if (!requireSignedIn()) return;
+  if (!isGroupManager(currentRoom)) {
+    showToast(t('memberManagementManagerOnly'), "🔒");
+    return;
+  }
+  if (!cloudReady || !db || !cloudOnline) {
+    showToast(t('memberManagementCloudRequired'), "⚠️");
+    return;
+  }
   const name = document.getElementById('newGroupMemberName').value.trim();
   if (!name) return;
   if (currentRoom.members.some(m => m.toLowerCase() === name.toLowerCase())) {
     showToast(t('toastAlreadyInGroup'), "⚠️");
     return;
   }
-  const saved = await updateRoomMeta(
-    { members: arrayUnion(name) },
-    meta => { meta.members = [...(meta.members || []), name]; }
-  );
+  const inactiveName = normalizeInactiveMembers(currentRoom)
+    .find(member => member.toLowerCase() === name.toLowerCase());
+  if (inactiveName) {
+    if (!confirm(t('confirmReactivateMember', { name: inactiveName }))) return;
+  }
+  const patch = inactiveName
+    ? { members: arrayUnion(inactiveName), inactiveMembers: arrayRemove(inactiveName) }
+    : { members: arrayUnion(name) };
+  const saved = await updateRoomMeta(patch, meta => {
+    meta.members = [...(meta.members || []), inactiveName || name];
+    if (inactiveName) {
+      meta.inactiveMembers = (meta.inactiveMembers || []).filter(member => member !== inactiveName);
+    }
+  });
   if (!saved) return;
   closeAddMemberModal();
   renderDashboard();
-  showToast(t('toastFriendAdded', { name }));
+  showToast(inactiveName
+    ? t('toastMemberReactivated', { name: inactiveName })
+    : t('toastFriendAdded', { name }));
+};
+
+window.deactivateGroupMember = async function(member) {
+  if (!currentRoom || !isGroupManager(currentRoom)) {
+    showToast(t('memberManagementManagerOnly'), "🔒");
+    return;
+  }
+  const requestedName = currentRoom.members.find(name => name.toLowerCase() === member.toLowerCase());
+  if (!requestedName || currentRoom.members.length <= 1) return;
+  if (!confirm(t('confirmDeactivateMember', { name: requestedName }))) return;
+  if (!cloudReady || !db || !cloudOnline) {
+    showToast(t('memberManagementCloudRequired'), "⚠️");
+    return;
+  }
+  const roomCode = currentRoom.code;
+  try {
+    const result = await runTransaction(db, async tx => {
+      const roomRef = doc(db, 'splitmate_rooms', roomCode);
+      const monthsRef = collection(db, 'splitmate_rooms', roomCode, 'months');
+      const [roomSnap, monthsSnap] = await Promise.all([
+        tx.get(roomRef),
+        tx.get(monthsRef)
+      ]);
+      if (!roomSnap.exists()) throw errWithCode('room-not-found');
+      const freshMeta = roomSnap.data();
+      const freshMonths = {};
+      monthsSnap.forEach(monthSnap => {
+        freshMonths[monthSnap.id] = monthSnap.data().expenses || [];
+      });
+      const freshRoom = {
+        ...freshMeta,
+        members: Array.isArray(freshMeta.members) ? freshMeta.members : [],
+        inactiveMembers: normalizeInactiveMembers(freshMeta),
+        expenses: assembleExpenses(freshMonths)
+      };
+      if (!isGroupManager(freshRoom)) throw errWithCode('manager-only');
+      const target = freshRoom.members.find(name => name.toLowerCase() === member.toLowerCase());
+      if (!target || freshRoom.members.length <= 1) throw errWithCode('member-not-eligible');
+
+      const { balancesByCurrency } = computeBalancesAndDebts(freshRoom);
+      const hasOutstandingBalance = Object.values(balancesByCurrency).some(currencyBalances =>
+        Math.round(Number(currencyBalances[target] || 0) * 100) !== 0
+      );
+      if (hasOutstandingBalance || memberHasPendingSettlement(target, freshRoom.expenses)) {
+        throw errWithCode('member-not-settled');
+      }
+
+      tx.update(roomRef, {
+        members: arrayRemove(target),
+        inactiveMembers: arrayUnion(target),
+        updatedAt: serverTimestamp()
+      });
+      return {
+        activeName: target,
+        members: freshRoom.members.filter(name => name !== target),
+        inactiveMembers: normalizeInactiveMembers({
+          ...freshRoom,
+          inactiveMembers: [...freshRoom.inactiveMembers, target]
+        })
+      };
+    });
+    if (currentRoom && currentRoom.code === roomCode) {
+      roomMeta.members = result.members;
+      roomMeta.inactiveMembers = result.inactiveMembers;
+      rebuildCurrentRoom();
+    }
+    showToast(t('toastMemberDeactivated', { name: result.activeName }));
+  } catch (err) {
+    if (err.code === 'member-not-settled') {
+      showToast(t('memberNotSettled'), "⚠️");
+    } else if (err.code === 'member-not-eligible') {
+      showToast(t('memberNotEligible'), "⚠️");
+    } else if (err.code === 'manager-only') {
+      showToast(t('memberManagementManagerOnly'), "🔒");
+    } else {
+      console.error("Member deactivation failed:", err);
+      showToast(t('toastCloudSaveFailed'), "⚠️");
+    }
+  }
 };
 
 // --- Expense & Settlement Calculations ---
@@ -3109,23 +3277,25 @@ function computeBalancesAndDebts(room) {
       .map(([member, amount]) => [member, Math.round(Number(amount || 0) * 100)]);
 
     const balances = balanceCentsByCurrency[currency] || (balanceCentsByCurrency[currency] = {});
-    room.members.forEach(member => {
+    new Set([
+      ...allRoomMembers(room),
+      exp.paidBy,
+      ...Object.keys(values.splits)
+    ]).forEach(member => {
       if (balances[member] === undefined) balances[member] = 0;
     });
     if (exp.isSettlement) {
       if (exp.settlementStatus !== 'pending') {
-        if (balances[exp.paidBy] !== undefined) balances[exp.paidBy] += amountCents;
+        balances[exp.paidBy] += amountCents;
         const receiver = splits[0]?.[0];
-        if (receiver && balances[receiver] !== undefined) balances[receiver] -= amountCents;
+        if (receiver) balances[receiver] -= amountCents;
       }
     } else {
       totalSpendCentsByCurrency[currency] = (totalSpendCentsByCurrency[currency] || 0) + amountCents;
       regularExpenseCount += 1;
-      if (balances[exp.paidBy] !== undefined) balances[exp.paidBy] += amountCents;
+      balances[exp.paidBy] += amountCents;
       splits.forEach(([member, shareCents]) => {
-        if (balances[member] !== undefined) {
-          balances[member] -= shareCents;
-        }
+        balances[member] -= shareCents;
       });
     }
   });
@@ -3180,7 +3350,8 @@ function computeBalancesAndDebts(room) {
     }
   });
 
-  const balances = balancesByCurrency[room.currency] || Object.fromEntries(room.members.map(member => [member, 0]));
+  const balances = balancesByCurrency[room.currency]
+    || Object.fromEntries(allRoomMembers(room).map(member => [member, 0]));
   const totalSpend = totalSpendByCurrency[room.currency] || 0;
   return { balances, balancesByCurrency, settlements, totalSpend, totalSpendByCurrency, regularExpenseCount };
 }
@@ -3462,7 +3633,7 @@ window.renderDashboard = function() {
         </button>
       </span>
     `;
-  }).join('') + (isSignedIn ? `
+  }).join('') + (userIsManager ? `
     <button type="button" onclick="openAddMemberModal()"
       class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-xs font-bold text-white shadow-sm transition"
       title="${escapeHtml(t('addFriendBtn'))}">
@@ -3564,13 +3735,26 @@ window.renderDashboard = function() {
         ? 'text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/80'
         : 'text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/80'}">${positive ? t('getsBackLabel') : t('owesLabel')} ${formatMoney(Math.abs(balance), currency)}</span>`];
     });
+    const isSettled = Object.values(balancesByCurrency).every(currencyBalances =>
+      Math.round(Number(currencyBalances[m] || 0) * 100) === 0
+    );
+    const canDeactivate = userIsManager
+      && cloudOnline
+      && currentRoom.members.length > 1
+      && isSettled
+      && !memberHasPendingSettlement(m, currentRoom.expenses);
     return `
       <div class="flex items-center justify-between gap-2 text-sm">
         <span class="flex items-center gap-2 min-w-0 font-medium text-slate-700 dark:text-slate-300">
           ${profileAvatarHtml(m, 'w-6 h-6')}
           <span class="truncate">${escapeHtml(m)}</span>
         </span>
-        <span class="flex flex-wrap justify-end gap-1">${memberBalances.length ? memberBalances.join('') : `<span class="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-500 bg-slate-100 dark:bg-slate-800">${t('settledLabel')}</span>`}</span>
+        <span class="flex flex-wrap items-center justify-end gap-1">
+          ${memberBalances.length ? memberBalances.join('') : `<span class="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-500 bg-slate-100 dark:bg-slate-800">${t('settledLabel')}</span>`}
+          ${canDeactivate ? `<button type="button" onclick="deactivateGroupMember(${jsArg(m)})"
+            class="px-2 py-1 rounded-lg text-[11px] font-semibold text-rose-600 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950/60 transition"
+            title="${escapeHtml(t('deactivateMemberBtn'))}">${escapeHtml(t('deactivateMemberBtn'))}</button>` : ''}
+        </span>
       </div>
     `;
   }).join('');
