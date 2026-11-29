@@ -1,4 +1,4 @@
-import { TRANSLATIONS } from './translations.js?v=20261129-1047';
+import { TRANSLATIONS } from './translations.js?v=20261129-1052';
 import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
 import {
   getAuth,
@@ -2130,6 +2130,8 @@ function getExpenseDateBounds(mode, daysValue, fromValue, toValue) {
 }
 
 let historyPageRequest = 0;
+let historyPageEventsByExpense = new Map();
+const expandedHistoryPageEntries = new Set();
 
 function expenseInvolvesMember(expense, member) {
   return Boolean(expense && (
@@ -2151,6 +2153,27 @@ function historyEntryInvolvesMember(entry, expense, member) {
   });
 }
 
+function renderHistoryPageChanges(changes) {
+  return (changes || []).map(change => `
+    <div class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+      ${escapeHtml(t('histField_' + change.field))}:
+      <span class="line-through opacity-70">${escapeHtml(change.from || '—')}</span>
+      → <strong>${escapeHtml(change.to || '—')}</strong>
+    </div>`).join('');
+}
+
+function renderRelatedExpenseHistory(events) {
+  const labels = { created: 'histCreated', edited: 'histEdited', deleted: 'histDeleted' };
+  return events.map(({ entry }) => `
+    <div class="p-3 rounded-lg bg-white/70 dark:bg-slate-900/50 border border-slate-200/70 dark:border-slate-700/70">
+      <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+        <span><strong>${escapeHtml(entry.actor || '—')}</strong> ${t(labels[entry.action] || 'histEdited')}</span>
+        <span>${escapeHtml(formatTimestamp(tsMillis(entry.at)))}</span>
+      </div>
+      ${renderHistoryPageChanges(entry.changes)}
+    </div>`).join('');
+}
+
 function renderHistoryPageEvents(events, member) {
   const filtered = member
     ? events.filter(event => historyEntryInvolvesMember(event.entry, event.expense, member))
@@ -2163,20 +2186,27 @@ function renderHistoryPageEvents(events, member) {
   return filtered.map(({ entry, expense }) => {
     const when = formatTimestamp(tsMillis(entry.at));
     const title = entry.snapshot?.title || expense.title || t('settlementPaymentTitle');
-    const changes = (entry.changes || []).map(change => `
-      <div class="text-xs text-slate-500 dark:text-slate-400 mt-1">
-        ${escapeHtml(t('histField_' + change.field))}:
-        <span class="line-through opacity-70">${escapeHtml(change.from || '—')}</span>
-        → <strong>${escapeHtml(change.to || '—')}</strong>
-      </div>`).join('');
+    const expandedKey = JSON.stringify([expense.id, entry.id]);
+    const detailsOpen = expandedHistoryPageEntries.has(expandedKey);
     return `
-      <article class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70">
+      <article data-history-entry-card data-history-expense-id="${escapeHtml(expense.id)}"
+        data-history-entry-id="${escapeHtml(entry.id)}"
+        class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70">
         <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-1">
           <div class="min-w-0">
-            <button type="button" onclick="window.openExpenseFromHistory(${jsArg(expense.id)})"
-              class="font-semibold text-sm truncate text-left text-indigo-600 dark:text-indigo-400 hover:underline" title="${t('openExpenseLink')}">
-              ${escapeHtml(title)}
-            </button>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <button type="button" onclick="window.openExpenseFromHistory(${jsArg(expense.id)})"
+                class="font-semibold text-sm truncate text-left text-indigo-600 dark:text-indigo-400 hover:underline" title="${escapeHtml(t('openExpenseLink'))}">
+                ${escapeHtml(title)}
+              </button>
+              <button type="button" data-history-entry-toggle
+                onclick="window.toggleHistoryEntryDetails(${jsArg(expense.id)}, ${jsArg(entry.id)})"
+                aria-expanded="${detailsOpen}" aria-label="${escapeHtml(t(detailsOpen ? 'hideRelatedExpenseHistory' : 'viewRelatedExpenseHistory'))}"
+                title="${escapeHtml(t(detailsOpen ? 'hideRelatedExpenseHistory' : 'viewRelatedExpenseHistory'))}"
+                class="text-xs font-semibold text-slate-500 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-300 underline underline-offset-2">
+                ${t(detailsOpen ? 'hideRelatedExpenseHistory' : 'viewRelatedExpenseHistory')}
+              </button>
+            </div>
             <div class="text-xs text-slate-500 dark:text-slate-400 mt-1">
               <strong>${escapeHtml(entry.actor || '—')}</strong>
               ${t(labels[entry.action] || 'histEdited')}
@@ -2184,7 +2214,13 @@ function renderHistoryPageEvents(events, member) {
           </div>
           <span class="text-xs text-slate-400 shrink-0">${escapeHtml(when)}</span>
         </div>
-        ${changes}
+        ${renderHistoryPageChanges(entry.changes)}
+        <div data-history-related-details class="${detailsOpen ? 'mt-4 pt-3 border-t border-slate-200 dark:border-slate-700 space-y-2' : 'hidden'}">
+          ${detailsOpen ? `
+            <h3 class="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">${t('relatedExpenseHistoryTitle')}</h3>
+            ${renderRelatedExpenseHistory(historyPageEventsByExpense.get(expense.id) || [])}
+          ` : ''}
+        </div>
       </article>`;
   }).join('');
 }
@@ -2194,6 +2230,8 @@ async function openHistoryPage(member = null) {
   const roomCode = currentRoom.code;
   const expenses = [...(currentRoom.expenses || []), ...(currentRoom.deletedExpenses || [])];
   const requestId = ++historyPageRequest;
+  historyPageEventsByExpense = new Map();
+  expandedHistoryPageEntries.clear();
   document.getElementById('groupView').classList.add('hidden');
   document.getElementById('historyView').classList.remove('hidden');
   document.getElementById('historyPageTitle').textContent = member
@@ -2224,6 +2262,12 @@ async function openHistoryPage(member = null) {
     }
     events.sort((a, b) => tsMillis(b.entry.at) - tsMillis(a.entry.at));
     if (requestId === historyPageRequest) {
+      historyPageEventsByExpense = new Map();
+      events.forEach(event => {
+        const expenseEvents = historyPageEventsByExpense.get(event.expense.id) || [];
+        expenseEvents.push(event);
+        historyPageEventsByExpense.set(event.expense.id, expenseEvents);
+      });
       content.innerHTML = renderHistoryPageEvents(events, member);
     }
   } catch (err) {
@@ -2240,8 +2284,42 @@ window.openGroupHistory = function() {
 
 window.closeHistoryPage = function() {
   historyPageRequest++;
+  historyPageEventsByExpense = new Map();
+  expandedHistoryPageEntries.clear();
   document.getElementById('historyView').classList.add('hidden');
   document.getElementById('groupView').classList.remove('hidden');
+};
+
+window.toggleHistoryEntryDetails = function(expenseId, entryId) {
+  const card = Array.from(document.querySelectorAll('[data-history-entry-card]')).find(element =>
+    element.dataset.historyExpenseId === expenseId
+    && element.dataset.historyEntryId === entryId
+  );
+  if (!card) return;
+
+  const key = JSON.stringify([expenseId, entryId]);
+  const opening = !expandedHistoryPageEntries.has(key);
+  if (opening) expandedHistoryPageEntries.add(key);
+  else expandedHistoryPageEntries.delete(key);
+
+  const toggle = card.querySelector('[data-history-entry-toggle]');
+  const details = card.querySelector('[data-history-related-details]');
+  const labelKey = opening ? 'hideRelatedExpenseHistory' : 'viewRelatedExpenseHistory';
+  toggle.setAttribute('aria-expanded', String(opening));
+  toggle.setAttribute('aria-label', t(labelKey));
+  toggle.title = t(labelKey);
+  toggle.textContent = t(labelKey);
+  details.classList.toggle('hidden', !opening);
+  details.classList.toggle('mt-4', opening);
+  details.classList.toggle('pt-3', opening);
+  details.classList.toggle('border-t', opening);
+  details.classList.toggle('border-slate-200', opening);
+  details.classList.toggle('dark:border-slate-700', opening);
+  details.classList.toggle('space-y-2', opening);
+  details.innerHTML = opening
+    ? `<h3 class="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">${t('relatedExpenseHistoryTitle')}</h3>
+      ${renderRelatedExpenseHistory(historyPageEventsByExpense.get(expenseId) || [])}`
+    : '';
 };
 
 window.openExpenseFromHistory = function(expenseId) {
