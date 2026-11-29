@@ -1,4 +1,4 @@
-import { TRANSLATIONS } from './translations.js';
+import { TRANSLATIONS } from './translations.js?v=20261129-1047';
 import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
 import {
   getAuth,
@@ -2173,7 +2173,7 @@ function renderHistoryPageEvents(events, member) {
       <article class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70">
         <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-1">
           <div class="min-w-0">
-            <button type="button" onclick="openExpenseFromHistory(${jsArg(expense.id)})"
+            <button type="button" onclick="window.openExpenseFromHistory(${jsArg(expense.id)})"
               class="font-semibold text-sm truncate text-left text-indigo-600 dark:text-indigo-400 hover:underline" title="${t('openExpenseLink')}">
               ${escapeHtml(title)}
             </button>
