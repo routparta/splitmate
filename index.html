@@ -34,7 +34,9 @@
     *, *::before, *::after { box-sizing: border-box; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-    .fixed.inset-0 > div { max-width: calc(100vw - 2rem); overflow-x: hidden; }
+    @media (max-width: 639px) {
+      .fixed.inset-0 > div { max-width: calc(100vw - 2rem); overflow-x: hidden; }
+    }
     .expense-row-actions { opacity: 1; }
     @media (hover: hover) and (pointer: fine) {
       .expense-row-actions { opacity: 0; }
