@@ -241,54 +241,6 @@
       </button>
     </div>
 
-    <!-- Group actions -->
-    <div class="bg-white dark:bg-slate-900 rounded-xl p-2 shadow-sm border border-slate-200 dark:border-slate-800">
-      <div class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto whitespace-nowrap">
-        <button onclick="openGroupManageModal()" id="manageGroupBtn"
-          class="hidden inline-flex items-center gap-1 px-2.5 py-2 rounded-lg bg-violet-50 hover:bg-violet-100 dark:bg-violet-950/60 dark:hover:bg-violet-900/70 text-[11px] font-semibold text-violet-700 dark:text-violet-200 border border-violet-200/80 dark:border-violet-800 transition shrink-0">
-          <span>🛡️</span>
-          <span data-i18n="manageGroupBtn">Manage Group</span>
-        </button>
-
-        <div class="relative shrink-0">
-          <button type="button" onclick="toggleTransferMenu()"
-            class="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200 transition">
-            <span aria-hidden="true">⇄</span>
-            <span data-i18n="transferMenuBtn">Import / Export</span>
-          </button>
-          <div id="transferMenu" class="hidden absolute left-0 mt-2 w-56 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl p-1.5 z-40">
-            <button type="button" onclick="closeTransferMenu(); triggerImportFile()" class="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800" data-i18n="importBackupBtn">Import backup / CSV</button>
-            <div class="my-1 border-t border-slate-200 dark:border-slate-700"></div>
-            <button type="button" onclick="closeTransferMenu(); exportGroupBackup()" class="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800" data-i18n="exportBackupBtn">Export backup</button>
-            <button type="button" onclick="closeTransferMenu(); exportCurrentExpensesCsv()" class="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800" data-i18n="exportExpensesCsvBtn">Expenses CSV</button>
-            <button type="button" onclick="closeTransferMenu(); exportSettlementCsv()" class="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800" data-i18n="exportSettlementCsvBtn">Settlement CSV</button>
-          </div>
-        </div>
-
-        <button onclick="openGroupStats()"
-          class="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/70 text-[11px] font-semibold text-indigo-700 dark:text-indigo-200 transition shrink-0">
-          <span aria-hidden="true">📊</span>
-          <span data-i18n="groupStatsBtn">Statistics</span>
-        </button>
-
-        <button onclick="openGroupHistory()"
-          class="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200 transition shrink-0">
-          <span aria-hidden="true">🕘</span>
-          <span data-i18n="groupHistoryBtn">History</span>
-        </button>
-
-        <button onclick="openAddMemberModal()" id="addMemberActionBtn"
-          class="px-2.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200 transition shrink-0">
-          <span data-i18n="addFriendBtn">+ Friend</span>
-        </button>
-
-        <button onclick="copyShareLink()"
-          class="px-2.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200 transition shrink-0">
-          <span data-i18n="shareLinkBtn">Share Link</span>
-        </button>
-      </div>
-    </div>
-
     <!-- Group Header Bar -->
     <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-stretch gap-3">
       <div class="min-w-0 flex-1">
@@ -315,10 +267,53 @@
       </div>
 
       <button onclick="openExpenseModal()" id="mainAddExpenseBtn"
-        class="w-12 h-12 sm:w-16 sm:h-auto shrink-0 self-end sm:self-stretch sm:min-h-24 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-4xl sm:text-5xl leading-none font-light shadow-sm shadow-indigo-500/20 flex items-center justify-center transition"
+        class="w-12 h-12 sm:w-16 sm:h-auto shrink-0 self-end sm:self-stretch sm:min-h-24 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-[0.99] text-white text-4xl sm:text-5xl leading-none font-light shadow-sm shadow-amber-500/20 flex items-center justify-center transition"
         title="Add Expense" aria-label="Add Expense">
         <span aria-hidden="true">+</span>
       </button>
+    </div>
+
+    <!-- Group actions -->
+    <div class="w-full bg-white dark:bg-slate-900 rounded-xl p-2 shadow-sm border border-slate-200 dark:border-slate-800">
+      <div class="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2">
+        <button onclick="openGroupManageModal()" id="manageGroupBtn"
+          class="hidden w-full sm:w-auto inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg bg-violet-50 hover:bg-violet-100 dark:bg-violet-950/60 dark:hover:bg-violet-900/70 text-[11px] font-semibold text-violet-700 dark:text-violet-200 border border-violet-200/80 dark:border-violet-800 transition">
+          <span>🛡️</span>
+          <span data-i18n="manageGroupBtn">Manage Group</span>
+        </button>
+
+        <div class="relative w-full sm:w-auto">
+          <button type="button" onclick="toggleTransferMenu()"
+            class="inline-flex w-full sm:w-auto items-center justify-center gap-1 px-2.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200 transition">
+            <span aria-hidden="true">⇄</span>
+            <span data-i18n="transferMenuBtn">Import / Export</span>
+          </button>
+          <div id="transferMenu" class="hidden absolute inset-x-0 sm:left-0 sm:right-auto mt-2 w-full sm:w-56 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl p-1.5 z-40">
+            <button type="button" onclick="closeTransferMenu(); triggerImportFile()" class="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800" data-i18n="importBackupBtn">Import backup / CSV</button>
+            <div class="my-1 border-t border-slate-200 dark:border-slate-700"></div>
+            <button type="button" onclick="closeTransferMenu(); exportGroupBackup()" class="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800" data-i18n="exportBackupBtn">Export backup</button>
+            <button type="button" onclick="closeTransferMenu(); exportCurrentExpensesCsv()" class="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800" data-i18n="exportExpensesCsvBtn">Expenses CSV</button>
+            <button type="button" onclick="closeTransferMenu(); exportSettlementCsv()" class="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800" data-i18n="exportSettlementCsvBtn">Settlement CSV</button>
+          </div>
+        </div>
+
+        <button onclick="openGroupStats()"
+          class="inline-flex w-full sm:w-auto items-center justify-center gap-1 px-2.5 py-2 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/70 text-[11px] font-semibold text-indigo-700 dark:text-indigo-200 transition">
+          <span aria-hidden="true">📊</span>
+          <span data-i18n="groupStatsBtn">Statistics</span>
+        </button>
+
+        <button onclick="openGroupHistory()"
+          class="inline-flex w-full sm:w-auto items-center justify-center gap-1 px-2.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200 transition">
+          <span aria-hidden="true">🕘</span>
+          <span data-i18n="groupHistoryBtn">History</span>
+        </button>
+
+        <button onclick="copyShareLink()"
+          class="w-full sm:w-auto px-2.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200 transition">
+          <span data-i18n="shareLinkBtn">Share Link</span>
+        </button>
+      </div>
     </div>
 
     <!-- Main Two-Column Content -->
@@ -4457,7 +4452,6 @@
 
       const banner = document.getElementById('guestReadOnlyBanner');
       const addExpenseBtn = document.getElementById('mainAddExpenseBtn');
-      const addMemberBtn = document.getElementById('addMemberActionBtn');
       const manageGroupBtn = document.getElementById('manageGroupBtn');
       const roleBadge = document.getElementById('groupRoleBadge');
 
@@ -4467,7 +4461,6 @@
       if (isSignedIn) {
         banner.classList.add('hidden');
         addExpenseBtn.classList.remove('opacity-60');
-        addMemberBtn.classList.remove('opacity-60');
         roleBadge.classList.remove('hidden');
         if (isSiteAdmin()) {
           roleBadge.textContent = t('roleAdminBadge');
@@ -4479,7 +4472,6 @@
       } else {
         banner.classList.remove('hidden');
         addExpenseBtn.classList.add('opacity-60');
-        addMemberBtn.classList.add('opacity-60');
         roleBadge.classList.add('hidden');
       }
 
@@ -4518,7 +4510,13 @@
             </button>
           </span>
         `;
-      }).join('');
+      }).join('') + (isSignedIn ? `
+        <button type="button" onclick="openAddMemberModal()"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-xs font-bold text-white shadow-sm transition"
+          title="${escapeHtml(t('addFriendBtn'))}">
+          <span>${escapeHtml(t('addFriendBtn'))}</span>
+        </button>
+      ` : '');
 
       const quickSplitBar = document.getElementById('quickSplitBar');
       if (quickSplitMembers.length) {
