@@ -40,6 +40,10 @@
       .expense-row-actions { opacity: 0; }
       .expense-row:hover .expense-row-actions,
       .expense-row:focus-within .expense-row-actions { opacity: 1; }
+      .expense-row.has-delete-only:hover .expense-row-amount,
+      .expense-row.has-delete-only:focus-within .expense-row-amount { transform: translateX(-2.5rem); }
+      .expense-row.has-edit-delete:hover .expense-row-amount,
+      .expense-row.has-edit-delete:focus-within .expense-row-amount { transform: translateX(-4.5rem); }
     }
   </style>
 </head>
@@ -58,8 +62,8 @@
           </svg>
         </div>
         <div>
-          <span class="font-bold text-lg tracking-tight">SplitMate</span>
-          <span id="cloudStatusBadge" class="ml-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-300 border border-amber-200 dark:border-amber-800">Connecting...</span>
+          <span class="hidden sm:inline font-bold text-lg tracking-tight">SplitMate</span>
+          <span id="cloudStatusBadge" title="Connecting..." aria-label="Connecting..." class="ml-1 sm:ml-1.5 inline-block w-2.5 h-2.5 rounded-full bg-amber-500 border border-amber-600" aria-live="polite"></span>
         </div>
       </div>
 
@@ -70,13 +74,7 @@
         </div>
 
         <!-- Room Code Pill (visible inside a group) -->
-        <button id="headerRoomBadge" onclick="copyShareLink()" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 transition">
-          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span id="headerRoomCode">------</span>
-          <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-          </svg>
-        </button>
+        <button id="headerRoomBadge" type="button" onclick="copyShareLink()" class="hidden" aria-hidden="true" tabindex="-1"></button>
 
         <!-- Language Switcher -->
         <div class="inline-flex items-center rounded-xl bg-slate-100 dark:bg-slate-800 p-0.5 border border-slate-200/70 dark:border-slate-700" role="group" aria-label="Language">
@@ -225,7 +223,7 @@
   </main>
 
   <!-- VIEW 2: ACTIVE GROUP DASHBOARD -->
-  <main id="groupView" class="hidden flex-1 max-w-5xl w-full max-w-[100vw] mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-4 overflow-x-hidden">
+  <main id="groupView" class="hidden flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-4">
     <!-- Guest Read-Only Banner (shown when not signed in) -->
     <div id="guestReadOnlyBanner" class="hidden bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/80 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div class="flex items-center gap-2.5 text-xs sm:text-sm text-amber-900 dark:text-amber-200">
@@ -254,6 +252,13 @@
           </button>
           <span id="groupCurrencyModeBadge" class="px-2.5 py-0.5 rounded-lg text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"></span>
           <span id="groupRoleBadge" class="hidden px-2.5 py-0.5 rounded-lg text-xs font-bold bg-violet-50 dark:bg-violet-950/80 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800"></span>
+          <button type="button" onclick="copyShareLink()" title="Share Link"
+            class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition"
+            aria-label="Share Link">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+          </button>
         </div>
         <div class="flex items-center gap-2 mt-2 flex-wrap" id="groupMembersBar">
           <!-- Member chips rendered here -->
@@ -308,10 +313,6 @@
           <span data-i18n="groupHistoryBtn">History</span>
         </button>
 
-        <button onclick="copyShareLink()"
-          class="w-full sm:w-auto px-2.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200 transition">
-          <span data-i18n="shareLinkBtn">Share Link</span>
-        </button>
       </div>
     </div>
 
@@ -1557,11 +1558,13 @@
       const badge = document.getElementById('cloudStatusBadge');
       if (!badge) return;
       if (cloudReady) {
-        badge.textContent = t('cloudConnected');
-        badge.className = "ml-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800";
+        badge.title = t('cloudConnected');
+        badge.setAttribute('aria-label', t('cloudConnected'));
+        badge.className = "ml-1 sm:ml-1.5 inline-block w-2.5 h-2.5 rounded-full bg-emerald-500 border border-emerald-600";
       } else {
-        badge.textContent = t('cloudOffline');
-        badge.className = "ml-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-300 border border-amber-200 dark:border-amber-800";
+        badge.title = t('cloudOffline');
+        badge.setAttribute('aria-label', t('cloudOffline'));
+        badge.className = "ml-1 sm:ml-1.5 inline-block w-2.5 h-2.5 rounded-full bg-amber-500 border border-amber-600";
       }
     }
 
@@ -1784,33 +1787,38 @@
       if (!currentUser) {
         container.innerHTML = `
           <button onclick="openSignInModal()"
-            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition">
+            class="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition"
+            title="${t('signInBtn')}">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
             </svg>
-            <span>${t('signInBtn')}</span>
+            <span class="hidden sm:inline">${t('signInBtn')}</span>
           </button>
         `;
       } else {
         const adminBtnHtml = currentUser.isAdmin ? `
           <button onclick="openAdminModal()"
-            class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 dark:bg-amber-950 dark:hover:bg-amber-900 text-amber-800 dark:text-amber-200 text-xs font-semibold transition">
+            class="inline-flex items-center justify-center gap-1 w-8 h-8 sm:w-auto sm:h-auto px-0 sm:px-2.5 sm:py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 dark:bg-amber-950 dark:hover:bg-amber-900 text-amber-800 dark:text-amber-200 text-xs font-semibold transition"
+            title="${t('manageUsersBtn')}">
             <span>👑</span>
-            <span>${t('manageUsersBtn')}</span>
+            <span class="hidden sm:inline">${t('manageUsersBtn')}</span>
           </button>
         ` : '';
 
         container.innerHTML = `
           ${adminBtnHtml}
           <button onclick="openChangePasswordModal()" title="${t('changePwdModalTitle')}"
-            class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 transition">
+            class="inline-flex items-center justify-center gap-1.5 w-8 h-8 sm:w-auto sm:h-auto px-0 sm:px-2.5 sm:py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 transition">
             ${profileAvatarHtml(currentUser.username, 'w-6 h-6')}
-            <span class="max-w-[85px] truncate">${escapeHtml(currentUser.username)}</span>
-            <span class="text-[10px] text-slate-400 hidden sm:inline">🔑</span>
+            <span class="hidden sm:inline max-w-[85px] truncate">${escapeHtml(currentUser.username)}</span>
+            <span class="hidden sm:inline text-[10px] text-slate-400">🔑</span>
           </button>
           <button onclick="handleSignOut()"
-            class="px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
-            ${t('signOutBtn')}
+            class="w-8 h-8 inline-flex items-center justify-center rounded-xl text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+            title="${t('signOutBtn')}">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+            </svg>
           </button>
         `;
       }
@@ -4055,9 +4063,6 @@
       document.getElementById('lobbyView').classList.add('hidden');
       document.getElementById('historyView').classList.add('hidden');
       document.getElementById('groupView').classList.remove('hidden');
-      document.getElementById('headerRoomBadge').classList.remove('hidden');
-      document.getElementById('headerRoomBadge').classList.add('inline-flex');
-      document.getElementById('headerRoomCode').textContent = currentRoom.code;
 
       subscribeToRoom(currentRoom.code);
       renderDashboard();
@@ -4672,7 +4677,9 @@
 
         const historyOpen = expandedHistory.has(exp.id);
         const canModify = isSignedIn && canModifyExpense(exp);
-        const expenseActionLayout = '';
+        const expenseActionLayout = canModify
+          ? (isSettle ? 'has-delete-only' : 'has-edit-delete')
+          : '';
         const splitTooltip = expenseSplitTooltip(exp, displayValues);
         const pendingSettlement = exp.isSettlement && exp.settlementStatus === 'pending';
         const receiverName = splitMembers[0] || '';
@@ -4728,7 +4735,7 @@
               </button>
             ` : ''}
             ${canModify ? `
-              <div class="expense-row-actions flex items-center justify-end gap-0.5 shrink-0 ${isSettle ? 'w-8' : 'w-16'} transition-opacity duration-150">
+              <div class="expense-row-actions flex items-center justify-end gap-0.5 shrink-0 w-16 sm:absolute sm:right-3.5 sm:top-1/2 sm:-translate-y-1/2 sm:w-auto transition-opacity duration-150">
                 ${!isSettle ? `
                   <button onclick="openExpenseModal(${jsArg(exp.id)})" title="${t('editTitle')}" class="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-500 hover:text-indigo-600">
                     ✏️
