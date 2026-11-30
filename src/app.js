@@ -1,4 +1,4 @@
-import { TRANSLATIONS } from './translations.js?v=20261129-1142';
+import { TRANSLATIONS } from './translations.js?v=20261130-2';
 import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
 import {
   getAuth,
@@ -18,6 +18,7 @@ import {
   getDoc,
   getDocFromServer,
   getDocs,
+  getDocsFromServer,
   setDoc,
   deleteDoc,
   collection,
@@ -26,6 +27,7 @@ import {
   runTransaction,
   updateDoc,
   writeBatch,
+  Timestamp,
   arrayUnion,
   arrayRemove
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
@@ -46,8 +48,10 @@ let cloudReady = false;
 let cloudOnline = false;
 let unsubscribeRoom = null;
 let unsubscribeMonths = null;
+let unsubscribeArchives = null;
 let roomSnapshotServerAvailable = false;
 let monthsSnapshotServerAvailable = false;
+let archivesSnapshotServerAvailable = false;
 let pendingSyncInProgress = false;
 let pendingConflict = null;
 let pendingStorageErrorShown = false;
@@ -55,9 +59,32 @@ let pendingStorageErrorShown = false;
 // Data model v2:
 //   splitmate_rooms/{CODE}                  -> group meta (name, currency, members, managers, ...)
 //   splitmate_rooms/{CODE}/months/{YYYY-MM} -> { month, expenses: [...] } for that month
+// Data model v3:
+//   splitmate_rooms/{CODE}/active_expenses/{ID} -> one editable expense per document
+//   splitmate_rooms/{CODE}/expense_archives/{YEAR}_{CHUNK} -> bounded annual expense list
 let roomMeta = null;        // meta of the open group
 let monthsCache = {};       // { 'YYYY-MM': [expense, ...] }
 let legacyExpenses = null;  // only set while a pre-v2 group is not migrated yet
+let activeExpensesCache = {}; // { expenseId: expense }
+let archiveBucketsCache = {}; // { archiveId: { year, chunk, expenses } }
+
+const DEFAULT_EXPENSE_EDIT_WINDOW_MINUTES = 7 * 24 * 60;
+const MIN_EXPENSE_EDIT_WINDOW_MINUTES = 1;
+const MAX_EXPENSE_EDIT_WINDOW_MINUTES = 30 * 24 * 60;
+const ARCHIVE_DOCUMENT_MAX_BYTES = 800 * 1024;
+
+function expenseEditWindowMinutes(room = currentRoom) {
+  const minutes = room && room.expenseEditWindowMinutes;
+  return Number.isInteger(minutes)
+    && minutes >= MIN_EXPENSE_EDIT_WINDOW_MINUTES
+    && minutes <= MAX_EXPENSE_EDIT_WINDOW_MINUTES
+    ? minutes
+    : DEFAULT_EXPENSE_EDIT_WINDOW_MINUTES;
+}
+
+function expenseEditWindowMs(room = currentRoom) {
+  return expenseEditWindowMinutes(room) * 60 * 1000;
+}
 
 // Expense history is loaded lazily (only when a row's history is opened)
 const historyCache = {};            // expenseId -> { key, entries, error }
@@ -746,6 +773,7 @@ window.openGroupManageModal = async function() {
   }
   document.getElementById('promoteUsernameInput').value = '';
   document.getElementById('groupCurrencyMode').value = currentRoom.currencyMode === 'separate' ? 'separate' : 'base';
+  document.getElementById('expenseEditWindowMinutes').value = expenseEditWindowMinutes(currentRoom);
   document.getElementById('groupManageModal').classList.remove('hidden');
 
   const usernames = new Set((currentRoom.members || []).map(m => String(m).toLowerCase()));
@@ -784,10 +812,48 @@ window.saveGroupCurrencyMode = async function() {
   if (saved) showToast(t('toastCurrencyModeSaved'));
 };
 
+window.saveExpenseEditWindow = async function() {
+  if (!currentRoom || !isGroupManager(currentRoom)) return;
+  const input = document.getElementById('expenseEditWindowMinutes');
+  const minutes = Number(input.value);
+  if (!Number.isInteger(minutes)
+    || minutes < MIN_EXPENSE_EDIT_WINDOW_MINUTES
+    || minutes > MAX_EXPENSE_EDIT_WINDOW_MINUTES) {
+    showToast(t('expenseEditWindowInvalid'), "⚠️");
+    input.focus();
+    return;
+  }
+  if (minutes === expenseEditWindowMinutes(currentRoom)) return;
+  const saved = await updateRoomMeta(
+    { expenseEditWindowMinutes: minutes },
+    meta => { meta.expenseEditWindowMinutes = minutes; }
+  );
+  if (saved) showToast(t('expenseEditWindowSaved'));
+};
+
 function renderGroupManagersModal() {
   if (!currentRoom) return;
   const creator = currentRoom.createdBy ? currentRoom.createdBy.trim().toLowerCase() : '';
   const managers = normalizeManagers(currentRoom);
+  const editWindowInput = document.getElementById('expenseEditWindowMinutes');
+  const editWindowSetting = document.getElementById('expenseEditWindowSetting');
+  if (editWindowSetting) editWindowSetting.classList.toggle('hidden', currentRoom.schemaVersion !== 3);
+  if (editWindowInput && document.activeElement !== editWindowInput) {
+    editWindowInput.value = expenseEditWindowMinutes(currentRoom);
+  }
+  const archiveSection = document.getElementById('archiveExpensesSection');
+  if (archiveSection) {
+    const isV3 = currentRoom.schemaVersion === 3;
+    archiveSection.classList.toggle('hidden', !isV3);
+    if (isV3) {
+      const cutoff = Date.now() - expenseEditWindowMs(currentRoom);
+      const count = Object.values(activeExpensesCache).filter(expense =>
+        tsMillis(expense.createdAt) > 0 && tsMillis(expense.createdAt) <= cutoff
+      ).length;
+      document.getElementById('archiveExpiredExpenseCount').textContent =
+        t('archiveExpensesCount', { count });
+    }
+  }
 
   const infoBox = document.getElementById('groupManagersInfoBox');
   infoBox.innerHTML = creator
@@ -822,6 +888,108 @@ function renderGroupManagersModal() {
     `;
   }).join('');
 }
+
+window.archiveExpiredExpenses = async function() {
+  if (!currentRoom || currentRoom.schemaVersion !== 3 || !isGroupManager(currentRoom)) return;
+  if (!(cloudReady && cloudOnline && db && navigator.onLine)) {
+    showToast(t('archiveExpensesOnlineRequired'), "⚠️");
+    return;
+  }
+  const button = document.getElementById('archiveExpiredExpensesBtn');
+  if (button.disabled) return;
+  button.disabled = true;
+  const code = currentRoom.code;
+  try {
+    const activeRef = collection(db, 'splitmate_rooms', code, 'active_expenses');
+    const archiveRef = collection(db, 'splitmate_rooms', code, 'expense_archives');
+    const [activeSnapshot, archiveSnapshot] = await Promise.all([
+      getDocsFromServer(activeRef),
+      getDocsFromServer(archiveRef)
+    ]);
+    const cutoff = Date.now() - expenseEditWindowMs(currentRoom);
+    const expired = activeSnapshot.docs
+      .map(snapshot => ({ ref: snapshot.ref, expense: snapshot.data() }))
+      .filter(({ expense }) => {
+        const createdAt = tsMillis(expense.createdAt);
+        return createdAt > 0 && createdAt <= cutoff;
+      });
+    if (!expired.length) {
+      showToast(t('archiveExpensesNone'), "ℹ️");
+      return;
+    }
+    if (!confirm(t('confirmArchiveExpenses', { count: expired.length }))) return;
+
+    const existingBuckets = {};
+    archiveSnapshot.forEach(snapshot => { existingBuckets[snapshot.id] = snapshot.data(); });
+    const expiredById = new Map(expired.map(item => [item.expense.id, item]));
+    const plan = buildArchiveBucketPlan(expired.map(({ expense }) => expense), existingBuckets);
+    const archivedIds = new Set();
+    for (const bucket of plan) {
+      const moving = bucket.expenses.filter(expense =>
+        expiredById.has(expense.id)
+      );
+      for (let offset = 0; offset < moving.length; offset += 240) {
+        const page = moving.slice(offset, offset + 240);
+        const archiveDoc = doc(db, 'splitmate_rooms', code, 'expense_archives', bucket.id);
+        const result = await runTransaction(db, async transaction => {
+          const [archiveSnapshot, activeSnapshots] = await Promise.all([
+            transaction.get(archiveDoc),
+            Promise.all(page.map(expense => transaction.get(expiredById.get(expense.id).ref)))
+          ]);
+          const currentBucket = archiveSnapshot.exists()
+            ? archiveSnapshot.data()
+            : { year: bucket.year, chunk: bucket.chunk, expenses: [] };
+          const currentById = new Map((currentBucket.expenses || []).map(expense => [expense.id, expense]));
+          const toArchive = activeSnapshots
+            .filter(snapshot => snapshot.exists())
+            .map(snapshot => snapshot.data())
+            .filter(expense => {
+              const createdAt = tsMillis(expense.createdAt);
+              return createdAt > 0 && createdAt <= cutoff;
+            });
+          if (!toArchive.length) return { bucket: currentBucket, ids: [] };
+
+          const toArchiveIds = new Set(toArchive.map(expense => expense.id));
+          toArchive.forEach(expense => currentById.set(expense.id, expense));
+          const nextExpenses = Array.from(currentById.values());
+          if (estimateArchiveDocumentBytes(bucket.year, bucket.chunk, nextExpenses) > ARCHIVE_DOCUMENT_MAX_BYTES) {
+            throw errWithCode('archive-plan-stale');
+          }
+          activeSnapshots.forEach(snapshot => {
+            if (!snapshot.exists()) return;
+            const expense = snapshot.data();
+            if (!toArchiveIds.has(expense.id)) return;
+            transaction.delete(snapshot.ref);
+            transaction.set(doc(db, 'splitmate_rooms', code, 'archived_expense_ids', expense.id), {
+              archiveId: bucket.id
+            });
+          });
+          const nextBucket = {
+            year: bucket.year,
+            chunk: bucket.chunk,
+            expenses: nextExpenses
+          };
+          transaction.set(archiveDoc, { ...nextBucket, updatedAt: serverTimestamp() });
+          return { bucket: nextBucket, ids: toArchive.map(expense => expense.id) };
+        });
+        archiveBucketsCache[bucket.id] = result.bucket;
+        result.ids.forEach(id => archivedIds.add(id));
+      }
+    }
+    archivedIds.forEach(id => { delete activeExpensesCache[id]; });
+    rebuildCurrentRoom();
+    showToast(t('archiveExpensesSuccess', { count: archivedIds.size }), "📦");
+  } catch (error) {
+    console.error('Expense archive failed:', error);
+    if (error && error.code === 'archive-expense-too-large') {
+      showToast(t('archiveExpenseTooLarge'), "⚠️");
+    } else {
+      showToast(t('archiveExpensesFailed'), "⚠️");
+    }
+  } finally {
+    button.disabled = false;
+  }
+};
 
 window.handlePromoteManagerSubmit = async function(e) {
   e.preventDefault();
@@ -1131,6 +1299,79 @@ function groupByMonth(expenses) {
   return map;
 }
 
+function archivedExpensesFromCache() {
+  return Object.values(archiveBucketsCache).flatMap(bucket => bucket.expenses || []);
+}
+
+function findArchiveBucketForExpense(id, buckets = archiveBucketsCache) {
+  return Object.entries(buckets).find(([, bucket]) =>
+    (bucket.expenses || []).some(expense => expense.id === id)
+  ) || null;
+}
+
+function archiveYearForExpense(expense, fallbackMs = Date.now()) {
+  const createdAt = tsMillis(expense.createdAt) || fallbackMs;
+  return new Date(createdAt).getUTCFullYear();
+}
+
+function estimateArchiveDocumentBytes(year, chunk, expenses) {
+  const json = JSON.stringify({ year, chunk, expenses }, (_key, value) =>
+    value && typeof value.toMillis === 'function' ? value.toMillis() : value
+  );
+  return new TextEncoder().encode(json).length;
+}
+
+function buildArchiveBucketPlan(expenses, existingBuckets = {}) {
+  const buckets = new Map(Object.entries(existingBuckets).map(([id, bucket]) => [
+    id,
+    {
+      year: Number(bucket.year),
+      chunk: Number(bucket.chunk),
+      expenses: [...(bucket.expenses || [])]
+    }
+  ]));
+  const changed = new Set();
+  const orderedExpenses = [...expenses].sort((a, b) =>
+    tsMillis(a.createdAt) - tsMillis(b.createdAt)
+  );
+
+  for (const expense of orderedExpenses) {
+    const year = archiveYearForExpense(expense);
+    const yearChunks = Array.from(buckets.entries())
+      .filter(([, bucket]) => bucket.year === year)
+      .sort((a, b) => a[1].chunk - b[1].chunk);
+    const existingTarget = yearChunks.find(([, bucket]) =>
+      bucket.expenses.some(item => item.id === expense.id)
+    );
+    let target = existingTarget || yearChunks[yearChunks.length - 1] || [
+      `${year}_1`,
+      { year, chunk: 1, expenses: [] }
+    ];
+    let [id, bucket] = target;
+    const existingIndex = bucket.expenses.findIndex(item => item.id === expense.id);
+    const candidateExpenses = [...bucket.expenses];
+    if (existingIndex >= 0) candidateExpenses[existingIndex] = expense;
+    else candidateExpenses.push(expense);
+
+    if (estimateArchiveDocumentBytes(year, bucket.chunk, candidateExpenses) > ARCHIVE_DOCUMENT_MAX_BYTES) {
+      const nextChunk = (yearChunks.at(-1)?.[1].chunk || 0) + 1;
+      id = `${year}_${nextChunk}`;
+      bucket = { year, chunk: nextChunk, expenses: [] };
+      target = [id, bucket];
+      if (estimateArchiveDocumentBytes(year, nextChunk, [expense]) > ARCHIVE_DOCUMENT_MAX_BYTES) {
+        throw errWithCode('archive-expense-too-large');
+      }
+      bucket.expenses.push(expense);
+    } else {
+      bucket.expenses = candidateExpenses;
+    }
+    buckets.set(...target);
+    changed.add(id);
+  }
+
+  return Array.from(changed, id => ({ id, ...buckets.get(id) }));
+}
+
 // Flatten month map -> sorted list (newest first); de-duplicates by id (newest edit wins).
 // mode 'active' hides soft-deleted expenses, mode 'deleted' returns only those.
 function assembleExpenses(map, mode = 'active') {
@@ -1245,9 +1486,12 @@ function expensesMatch(a, b) {
 }
 
 function visibleMonthMap(code) {
-  const base = legacyExpenses && roomMeta && roomMeta.code === code
-    ? groupByMonth(legacyExpenses)
-    : monthsCache;
+  const isCurrentV3Room = roomMeta && roomMeta.code === code && roomMeta.schemaVersion === 3;
+  const base = isCurrentV3Room
+    ? groupByMonth([...Object.values(activeExpensesCache), ...archivedExpensesFromCache()])
+    : legacyExpenses && roomMeta && roomMeta.code === code
+      ? groupByMonth(legacyExpenses)
+      : monthsCache;
   const map = {};
   Object.entries(base || {}).forEach(([key, expenses]) => { map[key] = [...expenses]; });
   const pending = readPendingChanges(code) || [];
@@ -1318,6 +1562,7 @@ function updatePendingSyncButton() {
 window.addEventListener('offline', () => {
   roomSnapshotServerAvailable = false;
   monthsSnapshotServerAvailable = false;
+  archivesSnapshotServerAvailable = false;
   setCloudOnline(false);
 });
 
@@ -1332,6 +1577,7 @@ window.addEventListener('online', () => {
         console.warn("Cloud reconnect check failed:", err);
         roomSnapshotServerAvailable = false;
         monthsSnapshotServerAvailable = false;
+        archivesSnapshotServerAvailable = false;
         setCloudOnline(false);
       });
   } else {
@@ -1346,6 +1592,13 @@ window.addEventListener('storage', event => {
 });
 
 function findMonthKeyOfExpense(id) {
+  const activeExpense = activeExpensesCache[id];
+  if (activeExpense) return monthKeyFromDate(activeExpense.date);
+  const archived = findArchiveBucketForExpense(id);
+  if (archived) {
+    const expense = archived[1].expenses.find(item => item.id === id);
+    return monthKeyFromDate(expense.date);
+  }
   for (const [key, list] of Object.entries(monthsCache)) {
     if ((list || []).some(e => e.id === id)) return key;
   }
@@ -1364,7 +1617,11 @@ function rebuildCurrentRoom() {
     deletedExpenses: assembleExpenses(visible, 'deleted'),
     _legacy: Boolean(legacyExpenses)
   };
-  saveRoomToLocalCache(currentRoom);
+  saveRoomToLocalCache({
+    ...currentRoom,
+    _activeExpenses: Object.values(activeExpensesCache),
+    _archiveBuckets: archiveBucketsCache
+  });
   renderDashboard();
   updatePendingSyncButton();
   const manageModal = document.getElementById('groupManageModal');
@@ -1421,7 +1678,7 @@ async function ensureMigrated() {
   }
 }
 
-// Create a new group (meta only; expenses live in month docs)
+// Create a new group; expenses are stored as individual documents.
 async function persistRoomMeta(roomData) {
   const { expenses, deletedExpenses, _legacy, ...meta } = roomData;
   const normalized = {
@@ -1430,9 +1687,16 @@ async function persistRoomMeta(roomData) {
     managers: normalizeManagers(meta),
     inactiveMembers: normalizeInactiveMembers(meta),
     currencyMode: meta.currencyMode === 'separate' ? 'separate' : 'base',
-    schemaVersion: 2
+    expenseEditWindowMinutes: expenseEditWindowMinutes(meta),
+    schemaVersion: 3
   };
-  saveRoomToLocalCache({ ...normalized, expenses: expenses || [], deletedExpenses: deletedExpenses || [] });
+  saveRoomToLocalCache({
+    ...normalized,
+    expenses: expenses || [],
+    deletedExpenses: deletedExpenses || [],
+    _activeExpenses: [],
+    _archiveBuckets: {}
+  });
   if (cloudReady && db) {
     try {
       await setDoc(doc(db, 'splitmate_rooms', normalized.code), {
@@ -1448,13 +1712,33 @@ async function persistRoomMeta(roomData) {
   return true;
 }
 
-// Import group metadata, month documents, and any archived history entries.
+// Imports are immutable archives from the outset; only managers/admins can change them.
 async function replaceRoomFromBackup(room, historyEntries = []) {
   if (!canImportRoomBackup()) {
     showToast(t('toastImportAdminRequired'), "🔒");
     return false;
   }
-  const { expenses, deletedExpenses, _legacy, ...meta } = room;
+  const { expenses, deletedExpenses, _legacy, _activeExpenses, _archiveBuckets, ...meta } = room;
+  meta.expenseEditWindowMinutes = expenseEditWindowMinutes(meta);
+  room.expenseEditWindowMinutes = meta.expenseEditWindowMinutes;
+  const importedAt = Date.now();
+  const importedExpenses = [...(expenses || []), ...(deletedExpenses || [])].map(expense => {
+    const createdAt = tsMillis(expense.createdAt) || importedAt;
+    return {
+      ...expense,
+      id: String(expense.id || `exp_${createdAt}_${Math.random().toString(36).slice(2, 8)}`),
+      createdAt: Timestamp.fromMillis(createdAt)
+    };
+  });
+  const archivePlan = buildArchiveBucketPlan(importedExpenses);
+  room.schemaVersion = 3;
+  room.expenses = importedExpenses;
+  room.deletedExpenses = [];
+  room._activeExpenses = [];
+  room._archiveBuckets = Object.fromEntries(archivePlan.map(bucket => [
+    bucket.id,
+    { year: bucket.year, chunk: bucket.chunk, expenses: bucket.expenses }
+  ]));
   if (!(cloudReady && db) && historyEntries.some(item => item.entries.length)) {
     showToast(t('historyOffline'), "⚠️");
     return false;
@@ -1462,30 +1746,43 @@ async function replaceRoomFromBackup(room, historyEntries = []) {
   saveRoomToLocalCache(room);
   if (!(cloudReady && db)) return true;
   try {
-    const monthsRef = collection(db, 'splitmate_rooms', room.code, 'months');
-    const existingMonths = await getDocs(monthsRef);
+    const roomPath = ['splitmate_rooms', room.code];
+    const [existingMonths, existingActive, existingArchives] = await Promise.all([
+      getDocs(collection(db, ...roomPath, 'months')),
+      getDocs(collection(db, ...roomPath, 'active_expenses')),
+      getDocs(collection(db, ...roomPath, 'expense_archives'))
+    ]);
     const writes = [];
-    const roomRef = doc(db, 'splitmate_rooms', room.code);
+    const roomRef = doc(db, ...roomPath);
     writes.push(batch => batch.set(roomRef, {
       ...meta,
       managers: normalizeManagers(meta),
       inactiveMembers: normalizeInactiveMembers(meta),
-      schemaVersion: 2,
+      schemaVersion: 3,
       lastBackupImportAt: serverTimestamp(),
       updatedAt: serverTimestamp()
     }));
-    existingMonths.forEach(d => writes.push(batch => batch.delete(d.ref)));
-    Object.entries(groupByMonth([...(expenses || []), ...(deletedExpenses || [])])).forEach(([key, list]) => {
-      const monthRef = doc(db, 'splitmate_rooms', room.code, 'months', key);
-      writes.push(batch => batch.set(monthRef, {
-        month: key,
-        expenses: list,
+    archivePlan.forEach(bucket => {
+      bucket.expenses.forEach(expense => {
+        const markerRef = doc(db, ...roomPath, 'archived_expense_ids', expense.id);
+        writes.push(batch => batch.set(markerRef, { archiveId: bucket.id }));
+      });
+    });
+    [existingMonths, existingActive, existingArchives].forEach(snapshot => {
+      snapshot.forEach(d => writes.push(batch => batch.delete(d.ref)));
+    });
+    archivePlan.forEach(bucket => {
+      const archiveRef = doc(db, ...roomPath, 'expense_archives', bucket.id);
+      writes.push(batch => batch.set(archiveRef, {
+        year: bucket.year,
+        chunk: bucket.chunk,
+        expenses: bucket.expenses,
         updatedAt: serverTimestamp()
       }));
     });
     historyEntries.forEach(({ expenseId, entries }) => {
       entries.forEach(entry => {
-        const entryRef = doc(db, 'splitmate_rooms', room.code, 'history', expenseId, 'entries', entry.id);
+        const entryRef = doc(db, ...roomPath, 'history', expenseId, 'entries', entry.id);
         writes.push(batch => batch.set(entryRef, {
           expenseId,
           action: entry.action,
@@ -1551,14 +1848,20 @@ function findExpenseInMap(map, id) {
 function canModifyExpense(exp, user = currentUser) {
   if (!user || !exp) return false;
   if (isGroupManager(currentRoom, user)) return true;
-  if (exp.isSettlement && exp.settlementStatus === 'pending') {
-    const receiver = Object.keys(exp.originalSplits && Object.keys(exp.originalSplits).length
-      ? exp.originalSplits
-      : exp.splits || {})[0];
-    if (receiver && String(receiver).toLowerCase() === String(user.username).toLowerCase()) return true;
+  if (currentRoom && currentRoom.schemaVersion === 3) {
+    if (findArchiveBucketForExpense(exp.id)) return false;
+    const createdAt = tsMillis(exp.createdAt);
+    if (!createdAt || Date.now() >= createdAt + expenseEditWindowMs(currentRoom)) return false;
+    if (exp.isSettlement && exp.settlementStatus === 'pending') {
+      const receiver = Object.keys(exp.originalSplits && Object.keys(exp.originalSplits).length
+        ? exp.originalSplits
+        : exp.splits || {})[0];
+      if (receiver && String(receiver).toLowerCase() === String(user.username).toLowerCase()) return true;
+    }
+    const creator = String(exp.createdBy || '').trim().toLowerCase();
+    return creator !== '' && creator === String(user.username).trim().toLowerCase();
   }
-  const creator = String(exp.createdBy || exp.addedBy || '').trim().toLowerCase();
-  return creator !== '' && creator === String(user.username).trim().toLowerCase();
+  return false;
 }
 
 // --- Expense history (audit log) ---
@@ -1608,10 +1911,133 @@ function buildHistoryEntry(action, before, after) {
   };
 }
 
-// Transactional read-modify-write of the affected month doc(s): no lost updates.
-// Permission is re-checked against the fresh data inside the transaction, and the
-// history entry is written atomically with the change.
+async function commitExpenseDocumentChange(code, change, historyEntry = null, expectedBefore = undefined) {
+  const expenseId = change.type === 'delete' ? change.id : change.expense.id;
+  const activeRef = doc(db, 'splitmate_rooms', code, 'active_expenses', expenseId);
+  const archiveEntry = findArchiveBucketForExpense(expenseId);
+  const archiveRef = archiveEntry
+    ? doc(db, 'splitmate_rooms', code, 'expense_archives', archiveEntry[0])
+    : null;
+
+  const result = await runTransaction(db, async tx => {
+    const activeSnap = await tx.get(activeRef);
+    const archiveSnap = archiveRef ? await tx.get(archiveRef) : null;
+    const archiveData = archiveSnap && archiveSnap.exists() ? archiveSnap.data() : null;
+    const archiveExpense = archiveData
+      ? (archiveData.expenses || []).find(expense => expense.id === expenseId)
+      : null;
+    const existing = activeSnap.exists() ? activeSnap.data() : archiveExpense;
+    const isArchived = !activeSnap.exists() && Boolean(archiveExpense);
+
+    if (expectedBefore !== undefined && !expensesMatch(existing, expectedBefore)) {
+      if (expensesMatch(existing, change.expense)) return { alreadyApplied: true };
+      const conflict = errWithCode('conflict');
+      conflict.serverExpense = cloneExpense(existing);
+      conflict.serverArchiveBucketId = isArchived ? archiveEntry[0] : null;
+      throw conflict;
+    }
+    if (existing && !canModifyExpense(existing)) throw errWithCode('forbidden');
+    if (existing && existing.deleted) throw errWithCode('gone');
+
+    if (change.type === 'upsert' && change.expense.isSettlement && !change.expense.deleted) {
+      const roomRef = doc(db, 'splitmate_rooms', code);
+      const [roomSnap, activeExpensesSnap, archiveBucketsSnap] = await Promise.all([
+        tx.get(roomRef),
+        tx.get(collection(db, 'splitmate_rooms', code, 'active_expenses')),
+        tx.get(collection(db, 'splitmate_rooms', code, 'expense_archives'))
+      ]);
+      if (!roomSnap.exists()) throw errWithCode('settlement-limit');
+      const freshExpenses = activeExpensesSnap.docs.map(snapshot => snapshot.data());
+      archiveBucketsSnap.forEach(snapshot => {
+        freshExpenses.push(...(snapshot.data().expenses || []));
+      });
+      const freshRoom = {
+        ...roomSnap.data(),
+        members: roomSnap.data().members || [],
+        expenses: freshExpenses
+      };
+      const payment = expenseValuesForBalance(change.expense, freshRoom);
+      const paymentStatus = change.expense.settlementStatus === 'pending' ? 'pending' : 'confirmed';
+      const existingPending = freshExpenses.some(exp =>
+        exp.id === change.expense.id && exp.settlementStatus === 'pending'
+      );
+      const creditor = Object.keys(payment.splits)[0];
+      if (paymentStatus === 'pending') {
+        const availableTransfer = computeBalancesAndDebts(freshRoom).settlements.find(item =>
+          item.from === change.expense.paidBy
+          && item.to === creditor
+          && item.currency === payment.currency
+        );
+        if (!creditor || !availableTransfer || payment.amount > availableTransfer.amount + 0.001) {
+          throw errWithCode('settlement-limit');
+        }
+      } else if (paymentStatus === 'confirmed' && !existingPending) {
+        const availableTransfer = computeBalancesAndDebts({
+          ...freshRoom,
+          expenses: freshExpenses.filter(exp => exp.id !== change.expense.id)
+        }).settlements.find(item =>
+          item.from === change.expense.paidBy
+          && item.to === creditor
+          && item.currency === payment.currency
+        );
+        if (!creditor || !availableTransfer || payment.amount > availableTransfer.amount + 0.001) {
+          throw errWithCode('settlement-limit');
+        }
+      }
+    }
+
+    const savedExpense = {
+      ...change.expense,
+      id: expenseId,
+      createdBy: existing ? existing.createdBy : currentUser.username,
+      createdAt: existing ? existing.createdAt : serverTimestamp(),
+      updatedBy: existing ? currentUser.username : null,
+      updatedAt: existing ? serverTimestamp() : null
+    };
+    if (isArchived && archiveData && archiveRef) {
+      const expenses = (archiveData.expenses || []).map(expense =>
+        expense.id === expenseId ? savedExpense : expense
+      );
+      tx.set(archiveRef, { ...archiveData, expenses, updatedAt: serverTimestamp() });
+    } else {
+      tx.set(activeRef, savedExpense);
+    }
+    if (historyEntry) {
+      tx.set(doc(collection(db, 'splitmate_rooms', code, 'history', expenseId, 'entries')), {
+        ...historyEntry,
+        at: serverTimestamp()
+      });
+    }
+    return { alreadyApplied: false, savedExpense, archiveData, isArchived };
+  });
+
+  if (result.alreadyApplied) return result;
+  const cachedExpense = {
+    ...change.expense,
+    createdBy: result.savedExpense.createdBy,
+    createdAt: tsMillis(result.savedExpense.createdAt) || Date.now(),
+    updatedBy: result.savedExpense.updatedBy || null,
+    updatedAt: result.savedExpense.updatedAt ? Date.now() : null
+  };
+  if (result.isArchived && archiveEntry && result.archiveData) {
+    archiveBucketsCache[archiveEntry[0]] = {
+      ...result.archiveData,
+      expenses: (result.archiveData.expenses || []).map(expense =>
+        expense.id === expenseId ? cachedExpense : expense
+      )
+    };
+  } else {
+    activeExpensesCache[expenseId] = cachedExpense;
+  }
+  if (currentRoom && currentRoom.code === code) rebuildCurrentRoom();
+  return result;
+}
+
+// Transactional write and history update for a single expense document.
 async function commitMonthChange(code, keys, change, historyEntry = null, expectedBefore = undefined) {
+  if (roomMeta && roomMeta.code === code && roomMeta.schemaVersion === 3) {
+    return commitExpenseDocumentChange(code, change, historyEntry, expectedBefore);
+  }
   const uniqueKeys = Array.from(new Set(keys.filter(Boolean)));
   const refFor = (k) => doc(db, 'splitmate_rooms', code, 'months', k);
   const result = await runTransaction(db, async (tx) => {
@@ -1859,10 +2285,26 @@ window.syncPendingChanges = async function() {
         );
       } catch (err) {
         if (err && err.code === 'conflict') {
-          Object.entries(err.serverMonths || {}).forEach(([key, expenses]) => {
-            if (expenses && expenses.length) monthsCache[key] = expenses;
-            else delete monthsCache[key];
-          });
+          if (roomMeta && roomMeta.schemaVersion === 3) {
+            if (err.serverArchiveBucketId && archiveBucketsCache[err.serverArchiveBucketId]) {
+              const bucket = archiveBucketsCache[err.serverArchiveBucketId];
+              archiveBucketsCache[err.serverArchiveBucketId] = {
+                ...bucket,
+                expenses: (bucket.expenses || []).map(expense =>
+                  expense.id === change.expense.id ? err.serverExpense : expense
+                )
+              };
+            } else if (err.serverExpense) {
+              activeExpensesCache[change.expense.id] = err.serverExpense;
+            } else {
+              delete activeExpensesCache[change.expense.id];
+            }
+          } else {
+            Object.entries(err.serverMonths || {}).forEach(([key, expenses]) => {
+              if (expenses && expenses.length) monthsCache[key] = expenses;
+              else delete monthsCache[key];
+            });
+          }
           rebuildCurrentRoom();
           showPendingConflict(change, err.serverExpense);
           return false;
@@ -1893,7 +2335,9 @@ window.syncPendingChanges = async function() {
 
 function reportSaveError(err) {
   console.error("Saving expense failed:", err);
-  if (err && err.code === 'forbidden') showToast(t('toastNotAllowedExpense'), "🔒");
+  if (err && (err.code === 'forbidden' || String(err.code || '').endsWith('permission-denied'))) {
+    showToast(t('toastNotAllowedExpense'), "🔒");
+  }
   else if (err && err.code === 'gone') showToast(t('toastExpenseGone'), "⚠️");
   else if (err && err.code === 'settlement-limit') showToast(t('settlementAmountLimitError'), "⚠️");
   else showToast(t('toastCloudSaveFailed'), "⚠️");
@@ -1931,6 +2375,7 @@ async function saveExpense(expense, { action = null, before = null } = {}) {
         change,
         buildHistoryEntry(action, before, expense)
       );
+      if (roomMeta && roomMeta.schemaVersion === 3) return true;
       try {
         const savedMonth = await getDocFromServer(doc(
           db,
@@ -2406,14 +2851,31 @@ async function loadRoomByCode(code, { withExpenses = true } = {}) {
         const { expenses: _ignored, ...meta } = data;
         let expenses = [];
         let deletedExpenses = [];
+        let activeExpenses = [];
+        let archiveBuckets = {};
         if (legacy) {
           expenses = legacy;
         } else if (withExpenses) {
-          const monthsSnap = await getDocs(collection(db, 'splitmate_rooms', cleanCode, 'months'));
-          const map = {};
-          monthsSnap.forEach(d => { map[d.id] = d.data().expenses || []; });
-          expenses = assembleExpenses(map);
-          deletedExpenses = assembleExpenses(map, 'deleted');
+          if (data.schemaVersion === 3) {
+            const [activeSnap, archiveSnap] = await Promise.all([
+              getDocs(collection(db, 'splitmate_rooms', cleanCode, 'active_expenses')),
+              getDocs(collection(db, 'splitmate_rooms', cleanCode, 'expense_archives'))
+            ]);
+            activeSnap.forEach(d => activeExpenses.push(d.data()));
+            archiveSnap.forEach(d => { archiveBuckets[d.id] = d.data(); });
+            const map = groupByMonth([
+              ...activeExpenses,
+              ...Object.values(archiveBuckets).flatMap(bucket => bucket.expenses || [])
+            ]);
+            expenses = assembleExpenses(map);
+            deletedExpenses = assembleExpenses(map, 'deleted');
+          } else {
+            const monthsSnap = await getDocs(collection(db, 'splitmate_rooms', cleanCode, 'months'));
+            const map = {};
+            monthsSnap.forEach(d => { map[d.id] = d.data().expenses || []; });
+            expenses = assembleExpenses(map);
+            deletedExpenses = assembleExpenses(map, 'deleted');
+          }
         }
         return {
           ...meta,
@@ -2421,6 +2883,8 @@ async function loadRoomByCode(code, { withExpenses = true } = {}) {
           inactiveMembers: normalizeInactiveMembers(meta),
           expenses,
           deletedExpenses,
+          _activeExpenses: activeExpenses,
+          _archiveBuckets: archiveBuckets,
           _legacy: Boolean(legacy)
         };
       }
@@ -2439,17 +2903,24 @@ async function loadRoomByCode(code, { withExpenses = true } = {}) {
     ...parsed,
     managers: normalizeManagers(parsed),
     inactiveMembers: normalizeInactiveMembers(parsed),
-    expenses: parsed.expenses || []
+    expenses: parsed.expenses || [],
+    _activeExpenses: parsed._activeExpenses || [],
+    _archiveBuckets: parsed._archiveBuckets || {}
   };
 }
 
 function subscribeToRoom(code) {
   if (unsubscribeRoom) { unsubscribeRoom(); unsubscribeRoom = null; }
   if (unsubscribeMonths) { unsubscribeMonths(); unsubscribeMonths = null; }
+  if (unsubscribeArchives) { unsubscribeArchives(); unsubscribeArchives = null; }
   roomSnapshotServerAvailable = false;
   monthsSnapshotServerAvailable = false;
+  archivesSnapshotServerAvailable = false;
   setCloudOnline(false);
   if (!(cloudReady && db)) return;
+  activeExpensesCache = {};
+  archiveBucketsCache = {};
+  if (roomMeta && roomMeta.schemaVersion === 3) monthsCache = {};
 
   unsubscribeRoom = onSnapshot(doc(db, 'splitmate_rooms', code), { includeMetadataChanges: true }, (snap) => {
     roomSnapshotServerAvailable = !snap.metadata.fromCache;
@@ -2465,19 +2936,58 @@ function subscribeToRoom(code) {
     setCloudOnline(monthsSnapshotServerAvailable);
   });
 
-  unsubscribeMonths = onSnapshot(collection(db, 'splitmate_rooms', code, 'months'), { includeMetadataChanges: true }, (snap) => {
-    monthsSnapshotServerAvailable = !snap.metadata.fromCache;
-    setCloudOnline(roomSnapshotServerAvailable || monthsSnapshotServerAvailable);
-    const fresh = {};
-    snap.forEach(d => { fresh[d.id] = d.data().expenses || []; });
-    monthsCache = fresh;
-    rebuildCurrentRoom();
-  }, (err) => {
-    console.warn("Realtime listener error (months):", err);
-    monthsSnapshotServerAvailable = false;
-    setCloudOnline(roomSnapshotServerAvailable);
-    showToast(t('toastCloudReadFailed'), "⚠️");
-  });
+  if (roomMeta && roomMeta.schemaVersion === 3) {
+    unsubscribeMonths = onSnapshot(
+      collection(db, 'splitmate_rooms', code, 'active_expenses'),
+      { includeMetadataChanges: true },
+      snap => {
+        monthsSnapshotServerAvailable = !snap.metadata.fromCache;
+        setCloudOnline(roomSnapshotServerAvailable || monthsSnapshotServerAvailable || archivesSnapshotServerAvailable);
+        const fresh = {};
+        snap.forEach(d => { fresh[d.id] = d.data(); });
+        activeExpensesCache = fresh;
+        rebuildCurrentRoom();
+      },
+      err => {
+        console.warn("Realtime listener error (active expenses):", err);
+        monthsSnapshotServerAvailable = false;
+        setCloudOnline(roomSnapshotServerAvailable || archivesSnapshotServerAvailable);
+        showToast(t('toastCloudReadFailed'), "⚠️");
+      }
+    );
+    unsubscribeArchives = onSnapshot(
+      collection(db, 'splitmate_rooms', code, 'expense_archives'),
+      { includeMetadataChanges: true },
+      snap => {
+        archivesSnapshotServerAvailable = !snap.metadata.fromCache;
+        setCloudOnline(roomSnapshotServerAvailable || monthsSnapshotServerAvailable || archivesSnapshotServerAvailable);
+        const fresh = {};
+        snap.forEach(d => { fresh[d.id] = d.data(); });
+        archiveBucketsCache = fresh;
+        rebuildCurrentRoom();
+      },
+      err => {
+        console.warn("Realtime listener error (expense archives):", err);
+        archivesSnapshotServerAvailable = false;
+        setCloudOnline(roomSnapshotServerAvailable || monthsSnapshotServerAvailable);
+        showToast(t('toastCloudReadFailed'), "⚠️");
+      }
+    );
+  } else {
+    unsubscribeMonths = onSnapshot(collection(db, 'splitmate_rooms', code, 'months'), { includeMetadataChanges: true }, (snap) => {
+      monthsSnapshotServerAvailable = !snap.metadata.fromCache;
+      setCloudOnline(roomSnapshotServerAvailable || monthsSnapshotServerAvailable);
+      const fresh = {};
+      snap.forEach(d => { fresh[d.id] = d.data().expenses || []; });
+      monthsCache = fresh;
+      rebuildCurrentRoom();
+    }, (err) => {
+      console.warn("Realtime listener error (months):", err);
+      monthsSnapshotServerAvailable = false;
+      setCloudOnline(roomSnapshotServerAvailable);
+      showToast(t('toastCloudReadFailed'), "⚠️");
+    });
+  }
 }
 
 // --- Export & Import Group Backups ---
@@ -3018,6 +3528,7 @@ window.handleImportFile = async function(event) {
       name: groupData.name.trim() || "Imported Group",
       currency: groupData.currency || "Kč",
       currencyMode: groupData.currencyMode === 'separate' ? 'separate' : 'base',
+      expenseEditWindowMinutes: groupData.expenseEditWindowMinutes,
       createdBy: String(createdBy).trim().toLowerCase(),
       managers: Array.from(managersSet),
       members: groupData.members.map(m => String(m).trim()).filter(Boolean),
@@ -3106,6 +3617,8 @@ window.handleCreateGroup = async function(e) {
     name,
     currency,
     currencyMode,
+    schemaVersion: 3,
+    expenseEditWindowMinutes: DEFAULT_EXPENSE_EDIT_WINDOW_MINUTES,
     createdBy: creatorUsername,
     managers: [creatorUsername],
     members: [...draftMembers],
@@ -3114,7 +3627,7 @@ window.handleCreateGroup = async function(e) {
   };
 
   try {
-    await persistRoomMeta(newRoom);
+    if (!(await persistRoomMeta(newRoom))) return;
   } finally {
     btn.disabled = false;
     btn.textContent = t('createGroupBtn');
@@ -3168,7 +3681,14 @@ window.openRoomByCode = async function(code) {
 function openRoom(room) {
   historyPageRequest++;
   selectedMember = null;
-  const { expenses, deletedExpenses, _legacy, ...meta } = room;
+  const {
+    expenses,
+    deletedExpenses,
+    _legacy,
+    _activeExpenses,
+    _archiveBuckets,
+    ...meta
+  } = room;
   const useLegacy = Boolean(_legacy) && cloudReady && db;
   roomMeta = {
     ...meta,
@@ -3176,7 +3696,17 @@ function openRoom(room) {
     inactiveMembers: normalizeInactiveMembers(meta)
   };
   legacyExpenses = useLegacy ? (expenses || []) : null;
-  monthsCache = useLegacy ? {} : groupByMonth([...(expenses || []), ...(deletedExpenses || [])]);
+  if (roomMeta.schemaVersion === 3) {
+    activeExpensesCache = Object.fromEntries(
+      (_activeExpenses || []).map(expense => [expense.id, expense])
+    );
+    archiveBucketsCache = _archiveBuckets || {};
+    monthsCache = {};
+  } else {
+    activeExpensesCache = {};
+    archiveBucketsCache = {};
+    monthsCache = useLegacy ? {} : groupByMonth([...(expenses || []), ...(deletedExpenses || [])]);
+  }
   const visible = visibleMonthMap(roomMeta.code);
   expandedHistory.clear();
   Object.keys(historyCache).forEach(k => delete historyCache[k]);
@@ -3186,7 +3716,11 @@ function openRoom(room) {
     deletedExpenses: assembleExpenses(visible, 'deleted'),
     _legacy: useLegacy
   };
-  saveRoomToLocalCache(currentRoom);
+  saveRoomToLocalCache({
+    ...currentRoom,
+    _activeExpenses: Object.values(activeExpensesCache),
+    _archiveBuckets: archiveBucketsCache
+  });
   try { window.history.replaceState({}, '', `?room=${currentRoom.code}`); } catch (e) { /* e.g. file:// */ }
 
   document.getElementById('lobbyView').classList.add('hidden');
@@ -3200,12 +3734,15 @@ function openRoom(room) {
 window.goHome = function() {
   if (unsubscribeRoom) { unsubscribeRoom(); unsubscribeRoom = null; }
   if (unsubscribeMonths) { unsubscribeMonths(); unsubscribeMonths = null; }
+  if (unsubscribeArchives) { unsubscribeArchives(); unsubscribeArchives = null; }
   currentRoom = null;
   historyPageRequest++;
   selectedMember = null;
   roomMeta = null;
   monthsCache = {};
   legacyExpenses = null;
+  activeExpensesCache = {};
+  archiveBucketsCache = {};
   expandedHistory.clear();
   Object.keys(historyCache).forEach(k => delete historyCache[k]);
   try { window.history.replaceState({}, '', window.location.pathname); } catch (e) { /* e.g. file:// */ }

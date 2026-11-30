@@ -10,6 +10,14 @@ service cloud.firestore {
       return /databases/$(database)/documents/splitmate_profiles/$(request.auth.uid);
     }
 
+    function roomPath(code) {
+      return /databases/$(database)/documents/splitmate_rooms/$(code);
+    }
+
+    function archivedExpensePath(code, expenseId) {
+      return /databases/$(database)/documents/splitmate_rooms/$(code)/archived_expense_ids/$(expenseId);
+    }
+
     // Approved = real login (not anonymous) with an admin-created profile
     function isRegistered() {
       return signedIn()
@@ -28,6 +36,40 @@ service cloud.firestore {
     function isRoomManager(room) {
       return myUsername() == room.get('createdBy', '')
           || myUsername() in room.get('managers', []);
+    }
+
+    function isRoomManagerByCode(code) {
+      return isRegistered() && isRoomManager(get(roomPath(code)).data);
+    }
+
+    function isVersionThreeRoom(code) {
+      return existsAfter(roomPath(code))
+        && getAfter(roomPath(code)).data.get('schemaVersion', 0) == 3;
+    }
+
+    function validExpenseEditWindow(room) {
+      let minutes = room.get('expenseEditWindowMinutes', 10080);
+      return minutes is int && minutes >= 1 && minutes <= 43200;
+    }
+
+    function expenseEditDuration(code) {
+      return duration.value(
+        getAfter(roomPath(code)).data.get('expenseEditWindowMinutes', 10080),
+        'm'
+      );
+    }
+
+    function isExpenseCreator(expense) {
+      return expense.get('createdBy', '') == myUsername();
+    }
+
+    function isPendingSettlementReceiver(expense) {
+      let originalSplits = expense.get('originalSplits', {});
+      let splits = expense.get('splits', {});
+      return expense.get('isSettlement', false)
+        && expense.get('settlementStatus', '') == 'pending'
+        && (originalSplits.keys().hasAny([myUsername()])
+          || splits.keys().hasAny([myUsername()]));
     }
 
     // User profiles (created by the admin only)
@@ -56,33 +98,103 @@ service cloud.firestore {
       allow list: if false;               // codes cannot be enumerated
 
       allow create: if isRegistered()
+        && validExpenseEditWindow(request.resource.data)
         && request.resource.data.code == code
         && (isAdmin() || (
           !('lastBackupImportAt' in request.resource.data)
           && request.resource.data.createdBy == myUsername()
         ));
 
-      allow update: if isRegistered() && (
-        isAdmin()
-        || (isRoomManager(resource.data)
-            && request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(['currencyMode', 'managers', 'members', 'inactiveMembers', 'updatedAt']))
-        // one-time conversion of an old group to monthly documents
-        || ('expenses' in resource.data
-            && !('expenses' in request.resource.data)
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['expenses', 'schemaVersion', 'updatedAt']))
-      );
+      allow update: if isRegistered()
+        && validExpenseEditWindow(request.resource.data) && (
+          isAdmin()
+          || (isRoomManager(resource.data)
+              && request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly([
+                  'currencyMode', 'managers', 'members', 'inactiveMembers',
+                  'expenseEditWindowMinutes', 'updatedAt'
+                ]))
+          // one-time conversion of an old group to monthly documents
+          || ('expenses' in resource.data
+              && !('expenses' in request.resource.data)
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['expenses', 'schemaVersion', 'updatedAt']))
+        );
 
       allow delete: if isAdmin();
 
-      // Expenses, one document per month
+      // Legacy expense documents organized by month
       match /months/{month} {
         allow read: if signedIn();
+        // Legacy array-based groups remain writable only by managers/admins.
         allow create, update: if isRegistered()
+          && !isVersionThreeRoom(code)
+          && (isAdmin() || isRoomManagerByCode(code))
           && month.matches('^[0-9]{4}-[0-9]{2}$')
           && request.resource.data.month == month
           && request.resource.data.keys().hasOnly(['month', 'expenses', 'updatedAt']);
-        allow delete: if isRegistered();
+        allow delete: if isRegistered()
+          && !isVersionThreeRoom(code)
+          && (isAdmin() || isRoomManagerByCode(code));
+      }
+
+      // Version 3 keeps each editable expense in its own document so rules can
+      // authorize edits against the immutable creator and server creation time.
+      match /active_expenses/{expenseId} {
+        allow read: if signedIn();
+        allow create: if isRegistered()
+          && isVersionThreeRoom(code)
+          && validExpenseEditWindow(getAfter(roomPath(code)).data)
+          && !exists(archivedExpensePath(code, expenseId))
+          && request.resource.data.id == expenseId
+          && request.resource.data.createdBy == myUsername()
+          && request.resource.data.createdAt == request.time;
+        allow update: if isRegistered()
+          && isVersionThreeRoom(code)
+          && validExpenseEditWindow(getAfter(roomPath(code)).data)
+          && !exists(archivedExpensePath(code, expenseId))
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.createdBy == resource.data.createdBy
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedBy == myUsername()
+          && request.resource.data.updatedAt == request.time
+          && (isAdmin()
+            || isRoomManagerByCode(code)
+            || (isExpenseCreator(resource.data)
+              && request.time < resource.data.createdAt + expenseEditDuration(code))
+            || (isPendingSettlementReceiver(resource.data)
+              && request.time < resource.data.createdAt + expenseEditDuration(code)
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                'settlementStatus', 'settlementConfirmedBy', 'settlementConfirmedAt',
+                'updatedBy', 'updatedAt'
+              ])));
+        allow delete: if isRegistered()
+          && isVersionThreeRoom(code)
+          && (isAdmin() || isRoomManagerByCode(code));
+      }
+
+      // Archived expenses are chunked into bounded annual documents.
+      match /expense_archives/{archiveId} {
+        allow read: if signedIn();
+        allow create, update: if isRegistered()
+          && isVersionThreeRoom(code)
+          && (isAdmin() || isRoomManagerByCode(code))
+          && request.resource.data.keys().hasOnly(['year', 'chunk', 'expenses', 'updatedAt'])
+          && request.resource.data.year is int
+          && request.resource.data.chunk is int
+          && request.resource.data.expenses is list;
+        allow delete: if isRegistered()
+          && isVersionThreeRoom(code)
+          && (isAdmin() || isRoomManagerByCode(code));
+      }
+      // Permanent IDs prevent a stale client from recreating an archived expense
+      // as an active document after the manager has moved it.
+      match /archived_expense_ids/{expenseId} {
+        allow read: if false;
+        allow create, update: if isRegistered()
+          && isVersionThreeRoom(code)
+          && (isAdmin() || isRoomManagerByCode(code))
+          && request.resource.data.keys().hasOnly(['archiveId']);
+        allow delete: if false;
       }
       // Expense history (append-only audit log)
       match /history/{expenseId}/entries/{entry} {
