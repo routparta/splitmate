@@ -291,11 +291,8 @@ function isGroupManager(room, user = currentUser) {
   return managers.includes(user.username.trim().toLowerCase());
 }
 
-function canOverwriteRoomFromBackup(targetRoom, user = currentUser) {
-  if (!user) return false;
-  if (isSiteAdmin(user)) return true;
-  if (!targetRoom) return true;
-  return isGroupManager(targetRoom, user);
+function canImportRoomBackup() {
+  return isSiteAdmin();
 }
 
 const profilePhotoCache = {};
@@ -744,7 +741,7 @@ window.adminDeleteUser = async function(uid, username) {
 window.openGroupManageModal = async function() {
   if (!currentRoom) return;
   if (!isGroupManager(currentRoom)) {
-    showToast(t('toastOverwriteForbidden'), "🔒");
+    showToast(t('toastGroupManagerRequired'), "🔒");
     return;
   }
   document.getElementById('promoteUsernameInput').value = '';
@@ -1453,6 +1450,10 @@ async function persistRoomMeta(roomData) {
 
 // Import group metadata, month documents, and any archived history entries.
 async function replaceRoomFromBackup(room, historyEntries = []) {
+  if (!canImportRoomBackup()) {
+    showToast(t('toastImportAdminRequired'), "🔒");
+    return false;
+  }
   const { expenses, deletedExpenses, _legacy, ...meta } = room;
   if (!(cloudReady && db) && historyEntries.some(item => item.entries.length)) {
     showToast(t('historyOffline'), "⚠️");
@@ -1464,6 +1465,15 @@ async function replaceRoomFromBackup(room, historyEntries = []) {
     const monthsRef = collection(db, 'splitmate_rooms', room.code, 'months');
     const existingMonths = await getDocs(monthsRef);
     const writes = [];
+    const roomRef = doc(db, 'splitmate_rooms', room.code);
+    writes.push(batch => batch.set(roomRef, {
+      ...meta,
+      managers: normalizeManagers(meta),
+      inactiveMembers: normalizeInactiveMembers(meta),
+      schemaVersion: 2,
+      lastBackupImportAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    }));
     existingMonths.forEach(d => writes.push(batch => batch.delete(d.ref)));
     Object.entries(groupByMonth([...(expenses || []), ...(deletedExpenses || [])])).forEach(([key, list]) => {
       const monthRef = doc(db, 'splitmate_rooms', room.code, 'months', key);
@@ -1473,14 +1483,6 @@ async function replaceRoomFromBackup(room, historyEntries = []) {
         updatedAt: serverTimestamp()
       }));
     });
-    const roomRef = doc(db, 'splitmate_rooms', room.code);
-    writes.push(batch => batch.set(roomRef, {
-      ...meta,
-      managers: normalizeManagers(meta),
-      inactiveMembers: normalizeInactiveMembers(meta),
-      schemaVersion: 2,
-      updatedAt: serverTimestamp()
-    }));
     historyEntries.forEach(({ expenseId, entries }) => {
       entries.forEach(entry => {
         const entryRef = doc(db, 'splitmate_rooms', room.code, 'history', expenseId, 'entries', entry.id);
@@ -2917,6 +2919,10 @@ async function parseZipBackup(file) {
 
 window.triggerImportFile = function() {
   if (!requireSignedIn()) return;
+  if (!canImportRoomBackup()) {
+    showToast(t('toastImportAdminRequired'), "🔒");
+    return;
+  }
   const input = document.getElementById('importFileInput');
   input.value = '';
   input.click();
@@ -2926,6 +2932,10 @@ window.handleImportFile = async function(event) {
   const file = event.target.files && event.target.files[0];
   if (!file) return;
   if (!requireSignedIn()) return;
+  if (!canImportRoomBackup()) {
+    showToast(t('toastImportAdminRequired'), "🔒");
+    return;
+  }
 
   try {
     const isZipBackup = file.name.toLowerCase().endsWith('.zip');
@@ -2982,10 +2992,6 @@ window.handleImportFile = async function(event) {
 
     const existing = isZipBackup ? null : await loadRoomByCode(cleanCode, { withExpenses: false });
     if (existing) {
-      if (!canOverwriteRoomFromBackup(existing)) {
-        showToast(t('toastOverwriteForbidden'), "🔒");
-        return;
-      }
       const ok = confirm(t('confirmOverwriteImport', { name: existing.name, code: cleanCode }));
       if (!ok) return;
     }

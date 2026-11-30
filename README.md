@@ -30,8 +30,8 @@ SplitMate je webová aplikace pro sdílení skupinových výdajů a jejich jedno
 - Statistiky člena: zaplacené částky, jeho podíly na výdajích, počet souvisejících výdajů, bilance a kategorie.
 - Filtrování seznamu výdajů podle posledních X dní nebo vlastního rozsahu od–do; stránkováním lze přejít přímo na zadanou stránku a historie otevře výdaj na správné stránce.
 - Dlaždice s navrženými platbami a čistými bilancemi lze sbalit a rozbalit.
-- Export skupiny do ZIP zálohy včetně historie výdajů; ZIP lze importovat jako novou skupinu a při importu zvolit její název. Při importu historie Firebase zaznamená aktuální účet a čas importu. Import starších JSON záloh zůstává podporován. Aktuální výdaje lze exportovat do CSV.
-- Export CSV s navrženými platbami. Tento CSV soubor lze importovat jako novou skupinu; každá platba se založí jako výdaj s datem exportu.
+- Export skupiny do ZIP zálohy včetně historie výdajů; zálohu (ZIP i starší JSON) může importovat pouze admin, který při importu zvolí název skupiny. Při importu historie Firebase zaznamená aktuální účet a čas importu. Aktuální výdaje lze exportovat do CSV.
+- Export CSV s navrženými platbami. Tento CSV soubor může importovat jako novou skupinu pouze admin; každá platba se založí jako výdaj s datem exportu.
 - Exporty se standardně ukládají pod názvem obsahujícím skupinu a čas; podržením levého Alt při exportu otevřete dialog pro výběr názvu a umístění.
 - Česká a anglická lokalizace a tmavý režim.
 
@@ -75,8 +75,8 @@ SplitMate is a web app for sharing group expenses and settling balances. Groups 
 - Member statistics for amounts paid, expense shares, related expense count, balance, and categories.
 - Filter the expense list by the last X days or a custom date range; jump directly to a page, and open historical expenses on their correct page.
 - Collapse or expand the suggested payments and net balance cards.
-- ZIP group backups including expense history; importing a ZIP creates a new group and lets you choose its name. Imported history is attributed to the importing account and import time by Firebase. Older JSON backups remain supported. Current expenses can also be exported as CSV.
-- A settlement CSV export that can be imported as a new group. Each suggested payment becomes an expense dated on the export date.
+- ZIP group backups including expense history; only a site admin can import a backup (ZIP or older JSON) and choose the group name. Imported history is attributed to the importing account and import time by Firebase. Current expenses can also be exported as CSV.
+- A settlement CSV export that only a site admin can import as a new group. Each suggested payment becomes an expense dated on the export date.
 - Exports use a group-and-timestamp filename by default; hold the left Alt key while exporting to open the Save As picker.
 - Czech and English localization and a dark theme.
 

@@ -57,11 +57,16 @@ service cloud.firestore {
 
       allow create: if isRegistered()
         && request.resource.data.code == code
-        && (isAdmin() || request.resource.data.createdBy == myUsername());
+        && (isAdmin() || (
+          !('lastBackupImportAt' in request.resource.data)
+          && request.resource.data.createdBy == myUsername()
+        ));
 
       allow update: if isRegistered() && (
         isAdmin()
-        || isRoomManager(resource.data)
+        || (isRoomManager(resource.data)
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['currencyMode', 'managers', 'members', 'inactiveMembers', 'updatedAt']))
         // one-time conversion of an old group to monthly documents
         || ('expenses' in resource.data
             && !('expenses' in request.resource.data)
