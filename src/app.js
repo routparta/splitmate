@@ -1638,7 +1638,7 @@ async function commitMonthChange(code, keys, change, historyEntry = null, expect
       });
       throw conflict;
     }
-    if (change.type === 'upsert' && change.expense.isSettlement) {
+    if (change.type === 'upsert' && change.expense.isSettlement && !change.expense.deleted) {
       const roomSnap = await tx.get(doc(db, 'splitmate_rooms', code));
       if (!roomSnap.exists()) throw errWithCode('settlement-limit');
       const freshMonthMap = {};
